@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LungPilot simulator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 12px; background: #0f1214; color: #e6ecef; font: 15px/1.45 system-ui, sans-serif; }
+  canvas { width: min(94vw, 82vh); aspect-ratio: 1; border-radius: 50%; background: #000; }
+  p { margin: 0; color: #9aa7ae; text-align: center; }
+  #truth { min-height: 1.45em; color: #e3a33b; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<canvas id="scope" aria-label="Scope camera view"></canvas>
+<p>W / S moves 5 mm. Arrow keys look around in 15° steps. R returns to the trachea. T shows the true position.</p>
+<p id="truth"></p>
+<script type="module">
+import { createAirwaySim } from "./src/airway-sim.js";
+const truth = document.getElementById("truth");
+try {
+  const sim = window.sim = await createAirwaySim(document.getElementById("scope"));
+  const keys = { KeyW: "advance_5", KeyS: "retreat_5", ArrowLeft: "turn_left_15", ArrowRight: "turn_right_15", ArrowUp: "turn_up_15", ArrowDown: "turn_down_15" };
+  let show = false;
+  addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (keys[e.code]) { e.preventDefault(); sim.apply(keys[e.code]); }
+    else if (e.code === "KeyR") sim.placeAt("Trachea", 8);
+    else if (e.code === "KeyT") show = !show;
+    const t = sim.truePose();
+    truth.textContent = show ? `True position: ${t.branch}, ${t.s_mm.toFixed(0)} mm in` : "";
+  });
+  let last = performance.now();
+  (function loop(now) { sim.render(Math.min((now - last) / 1000, 0.05)); last = now; requestAnimationFrame(loop); })(last);
+} catch (err) { truth.textContent = err.message; throw err; }
+</script>
+</body>
+</html>
