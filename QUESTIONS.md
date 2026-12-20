@@ -84,3 +84,11 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
     `guide.plan(graph, branch, pose, visited, target) -> Guidance` (stand-in in `server/mock.py`,
     `MockGuide`); pose has `position`, `direction`, `up` in graph coordinates. Change the
     signature if you need to, just tell me.
+- [ ] Esra wants a side minimap of the bronchial tree that reveals explored branches
+  like a dungeon map (visited branches shown, unexplored hidden or gray). Will you draw
+  it in `app/`? Guidance will provide the data: a per-branch status (visited, uncertain,
+  unvisited), a symbol (✓, ?, ·), a "revealed" flag, a "frontier" flag for unexplored
+  branches next to visited ones, the current branch, and two layouts: a tidy tree
+  (0..1 coordinates) and the real centerline seen from the front. Tell us what format
+  you want (a JSON object per step? polling or pushed?) and which layout you prefer.
+  Please check and answer here. (Esra, 2026-12-20)
