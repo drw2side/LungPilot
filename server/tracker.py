@@ -9,13 +9,15 @@ and the tip is kept inside the airway the same way the simulator does.
 """
 from __future__ import annotations
 
+import json
 import math
 from typing import Optional
 
-from .graph import AirwayGraph
+from .graph import CODES_PATH, AirwayGraph
 
 TURN_DEG = 15.0
 STEP_MM = 5.0
+TOP_MARGIN_MM = 8  # as in sim/src/views.js: the model is open at the top of the trachea
 MAX_MOVES = 40  # moves without fresh picture evidence before we stop trusting the count
 
 
@@ -35,9 +37,10 @@ def _comb(a, ka, b, kb):
 class MoveTracker:
     def __init__(self, graph: AirwayGraph) -> None:
         self.graph = graph
-        # centerline balls, as in the simulator's keepInside
-        self.balls = [(p, b["radius"] - min(1.0, b["radius"] * 0.4))
-                      for b in graph.branches.values() for p in b["points"]]
+        # The same balls as the simulator's keepInside (sim/src/airway-sim.js), so the count does not drift.
+        sim = json.loads(CODES_PATH.read_text())
+        self.balls = [(c["p"], min(c["r"] - min(1.0, c["r"] * 0.4), c["wall"] - 0.4))
+                      for b in sim["branches"] for c in b["centerline"][0 if b["parent"] else TOP_MARGIN_MM:]]
         self.pose: Optional[dict] = None
         self.moves = 0
 
