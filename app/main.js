@@ -18,7 +18,7 @@ const state = {
   finding: false,
 };
 
-const scope = createScope($("scope"), graph);
+const scope = await createScope($("scope"));
 const map = createMap($("map"), graph, (branch) => {
   state.target = state.target === branch ? null : branch;
   send({ type: "set_target", branch: state.target });
@@ -56,9 +56,8 @@ function connect() {
 connect();
 
 function sendFrame(action = null) {
-  scope.render();
   const s = seq++;
-  send({ type: "frame", seq: s, image: $("scope").toDataURL("image/jpeg", 0.8),
+  send({ type: "frame", seq: s, image: scope.frame(),
          last_action: action, true_pose: scope.truePose() }); // true_pose: evaluator only
   return new Promise((resolve) => { waiting.set(s, resolve); setTimeout(() => resolve(null), 3000); });
 }

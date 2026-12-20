@@ -1,0 +1,13 @@
+{
+  "name": "lungpilot-sim",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "graph": "node scripts/build-graph.mjs",
+    "album": "node scripts/render-album.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "^26.3.0"
+  }
+}
