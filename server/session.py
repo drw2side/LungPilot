@@ -35,6 +35,7 @@ class Session:
         self.recorder = Recorder()
         self.trials = TrialLog()
         self.target: Optional[str] = None
+        self.nodule: Optional[dict] = None  # CT target mode: the picked synthetic nodule
         self.fallback = False
         self.last_est = Estimate()
         self.last_true_pose: Optional[dict] = None
@@ -65,11 +66,17 @@ class Session:
         result = self.trials.finish(top, est.uncertain, true_branch)
         route = []
         if result["outcome"] == "correct" and top:
-            route = self.guide.plan(self.graph, top, None, self.coverage.visited, self.target).route
+            route = self.guide.plan(self.graph, top, None, self.coverage.visited, self.target,
+                                    self.nodule).route
         return {"type": "reveal", **result, "route": route}
 
     def set_target(self, branch: Optional[str]) -> None:
         self.target = branch if branch in self.graph.branches else None
+
+    def set_nodule(self, nodule: Optional[dict]) -> None:
+        """CT target mode when a nodule is given, explore-all mode when None."""
+        self.nodule = nodule
+        self.target = None
 
     def set_record(self, on: bool) -> dict:
         if on:
@@ -86,6 +93,7 @@ class Session:
         self.localizer.reset()
         self.coverage = esra_cov.Coverage(self.graph.routing)
         self.target = None
+        self.nodule = None
         self.last_est = Estimate()
 
     # ---- frames ----
@@ -145,10 +153,11 @@ class Session:
         self.trials.frame(obs.seq, obs.last_action, top.branch if top else None, est.uncertain,
                           true_branch, true_pose)
 
-        route, step = [], None
+        route, step, approach = [], None, None
         if located:  # hold the route and guidance while unsure
-            g = self.guide.plan(self.graph, located, pose, self.coverage.visited, self.target)
-            route, step = g.route, g.step
+            g = self.guide.plan(self.graph, located, pose, self.coverage.visited, self.target,
+                                self.nodule)
+            route, step, approach = g.route, g.step, g.approach
 
         return {
             "type": "estimate", "seq": obs.seq,
@@ -163,6 +172,9 @@ class Session:
             "rough_pose": est.pose if source == "localizer" and located else None,
             "pose_refined": refined,
             "route": route, "target": self.target,
+            "mode": "ct_target" if self.nodule else "explore",
+            "nodule": self.nodule["id"] if self.nodule else None,
+            "approach": approach,
             "step": asdict(step) if step else None,
             "guidance": step.text if step else None,
             "visited": sorted(self.coverage.visited),

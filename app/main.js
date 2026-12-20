@@ -10,6 +10,7 @@ const graph = await (await fetch("/graph")).json();
 const NAME = Object.fromEntries(graph.branches.map(b => [b.id, b.name]));
 const CODE = Object.fromEntries(graph.branches.map(b => [b.id, b.code ?? b.id]));
 const code = (id) => CODE[id] ?? id ?? "none";
+const nodules = await (await fetch("/nodules")).json();  // synthetic CT targets, see server/nodules.py
 
 const state = {
   est: null,            // latest estimate message
@@ -19,7 +20,9 @@ const state = {
   fallback: false,
   revealed: null,       // last reveal message, until the next Lose tracking
   finding: false,
+  nodule: null,         // CT target mode: id of the picked nodule; null = explore all
 };
+const noduleById = Object.fromEntries(nodules.map(n => [n.id, n]));
 
 const scope = await createScope($("scope"));
 const map = createMap($("map"), graph, (branch) => {
@@ -28,6 +31,7 @@ const map = createMap($("map"), graph, (branch) => {
   redraw();
 });
 const minimap = createMinimap($("minimap"), graph);
+map.setNodules(nodules);
 
 // ---------- socket ----------
 let socket, seq = 0;
@@ -40,6 +44,7 @@ function connect() {
     $("conn").textContent = "Connected to server"; $("conn").className = "conn ok";
     send({ type: "set_fallback", on: state.fallback });
     send({ type: "set_target", branch: state.target });
+    send({ type: "set_mode", nodule: state.nodule });
   };
   socket.onclose = () => { $("conn").textContent = "Disconnected, retrying…"; $("conn").className = "conn"; setTimeout(connect, 1000); };
   socket.onmessage = (ev) => {
@@ -125,6 +130,18 @@ $("find1").onclick = () => findMe(1);
 $("find3").onclick = () => findMe(3);
 $("reveal").onclick = () => send({ type: "reveal" });
 $("clearTarget").onclick = () => { state.target = null; send({ type: "set_target", branch: null }); redraw(); };
+// ---------- mode: explore all / CT target ----------
+for (const n of nodules) $("nodule").add(new Option(`${n.label} (${code(n.exit.branch)})`, n.id));
+function setMode() {
+  const ct = document.querySelector('input[name="mode"]:checked').value === "ct";
+  state.nodule = ct ? $("nodule").value : null;
+  state.target = null;
+  send({ type: "set_mode", nodule: state.nodule });
+  redraw();
+}
+for (const r of document.querySelectorAll('input[name="mode"]')) r.onchange = setMode;
+$("nodule").onchange = setMode;
+
 $("fallback").onchange = (e) => { state.fallback = e.target.checked; send({ type: "set_fallback", on: state.fallback }); redraw(); };
 $("record").onchange = (e) => send({ type: "record", on: e.target.checked });
 
@@ -158,15 +175,25 @@ function redraw() {
 
   // overlay: amber "look" arrow while uncertain, teal step arrow when guiding
   const arrow = $("arrow"), g = $("guidance");
+  const ap = state.nodule && m?.approach?.nodule === state.nodule ? m.approach : null;
   let dir = null, text = null, look = false;
   if (m?.stuck && m.undo_turn) { dir = m.undo_turn; text = `Facing a wall: look ${dir} to turn back`; look = true; }
   else if (m?.uncertain && m.proposed_turn) { dir = m.proposed_turn; text = `Look ${dir} to tell them apart`; look = true; }
+  else if (ap?.reached) { text = "✓ Biopsy position reached"; }
   else if (m?.step) { dir = m.step.turn ?? "up"; text = m.step.text; }
   arrow.hidden = !dir;
+  arrow.classList.toggle("nodule", !!(ap?.final && !look));
+  g.classList.toggle("reached", !!ap?.reached && !look);
+  const cd = $("countdown");
+  cd.hidden = !ap || look || state.lost;
+  if (ap) cd.textContent = ap.reached ? `Nodule centre ${ap.to_nodule_mm} mm from the tip · ${ap.angle_deg}° off axis`
+    : ap.final ? `Final approach · aim at the nodule (${ap.angle_deg}° off) · ${ap.to_exit_mm} mm to biopsy point`
+    : `${ap.to_exit_mm} mm to biopsy point`;
   if (dir) arrow.style.transform = `translate(-50%,-50%) rotate(${ARROW_ROT[dir]}deg)`;
   arrow.classList.toggle("look", look);
   g.hidden = !text; g.textContent = text ?? ""; g.classList.toggle("look", look);
   $("lostBanner").hidden = !state.lost;
+  drawModePanel(m, ap);
 
   // reveal result
   const r = state.revealed, box = $("revealBox");
@@ -190,9 +217,37 @@ function redraw() {
     cov,
     candidates: new Set(m?.uncertain ? m.candidates.map(c => c.branch) : []),
     located: m?.located ?? null,
-    target: state.target,
+    target: state.target ?? (state.nodule ? noduleById[state.nodule].exit.branch : null),
+    nodule: state.nodule,
     route,
     truth: showTruth ? scope.truePose() : null,
   });
+}
+
+function drawModePanel(m, ap) {
+  const ct = !!state.nodule;
+  $("ctBox").hidden = !ct; $("exploreBox").hidden = ct;
+  if (ct) {
+    const n = noduleById[state.nodule];
+    $("ctInfo").textContent = `Synthetic nodule, centre ${n.exit.wall_mm} mm from the airway, ` +
+      `reached from ${code(n.exit.branch)} (${n.segment}). ` +
+      (ap ? (ap.reached ? "Biopsy position reached." : `${ap.to_exit_mm} mm to go.`) : "Locate the scope to start guidance.");
+    return;
+  }
+  const list = $("checklist");
+  list.innerHTML = "";
+  let done = 0;
+  for (const b of graph.branches) {
+    const v = state.visited.has(b.id);
+    done += v;
+    const li = document.createElement("li");
+    li.className = v ? "done" : "";
+    li.innerHTML = `${v ? "☑" : "☐"} ${code(b.id)}` + (b.segments?.length ? `<span class="segs">${b.segments.map(x => x.split(": ")[1]).join(", ")}</span>` : "");
+    li.title = b.name;
+    list.appendChild(li);
+  }
+  $("exploreSummary").textContent = done === graph.branches.length
+    ? `All ${done} branches visited. Every segment opening has been seen.`
+    : `${done} of ${graph.branches.length} branches visited. Guidance leads to the nearest unvisited branch.`;
 }
 redraw();
