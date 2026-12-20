@@ -175,3 +175,88 @@ def test_score_starts_and_summarize(index, album, tmp_path):
     assert s["starts"] == 4 and s["uncertain"] == 1
     assert (s["confident"], s["confident_right"], s["confident_wrong"]) == (3, 2, 1)
     assert summarize(rows, min_margin=0.03, min_score=1.1)["confident"] == 0
+
+
+# ---- Tracker: combining several looks from the same spot ----
+
+def test_look_names():
+    from lungloc.tracker import look_name
+
+    assert look_name("turn_left_15") == "left" and look_name("down") == "down"
+    assert look_name("advance_5") is None and look_name(None) is None
+
+
+@pytest.fixture
+def tracker(album):
+    """Same fake airway, with look angles filled in so the tracker can follow turns."""
+    from lungloc import Tracker
+
+    rows = [json.loads(line) for line in (album / "views.jsonl").read_text().splitlines()]
+    for r in rows:
+        r["yaw_deg"] = {"ahead": 0, "left": 15, "right": -15}[r["id"].split("_")[1]]
+        r["s_mm"] = 4
+        if r["id"].endswith("_left"):
+            r["turns"] = {"right": r["id"].replace("left", "ahead")}
+        if r["id"].endswith("_right"):
+            r["turns"] = {"left": r["id"].replace("right", "ahead")}
+    (album / "views.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    return Tracker(Localizer(build_index(album, TinyEncoder()), TinyEncoder()))
+
+
+def test_tracker_first_frame_matches_single_frame(tracker):
+    single = tracker.localizer.observe(noisy(1))
+    first = tracker.observe(noisy(1))
+    assert first.uncertain and {c.branch_id for c in first.candidates[:2]} == {"A", "B"}
+    assert first.margin == pytest.approx(single.margin, abs=1e-6)
+
+
+def test_tracker_picks_the_look_that_separates_and_resolves(tracker):
+    tracker.observe(noisy(1))  # A and B look the same straight ahead
+    look, spread = tracker.propose_look()
+    assert look == "right" and spread > 0.1  # only the right view differs
+    result = tracker.observe(noisy(4), "turn_right_15")  # what B shows on the right
+    assert tracker.frames == 2
+    assert result.candidates[0].branch_id == "B" and not result.uncertain
+    assert result.candidates[0].viewpoint_id == "B_right"  # the guess followed the turn
+
+
+def test_tracker_keeps_earlier_views(tracker):
+    # A's right view first, then back to the shared ahead view. Judged alone the
+    # second frame is ambiguous, but the earlier view still counts.
+    tracker.observe(noisy(3))
+    result = tracker.observe(noisy(1), "left")
+    assert tracker.localizer.observe(noisy(1)).uncertain
+    assert result.candidates[0].branch_id == "A" and not result.uncertain
+
+
+def test_tracker_reset_and_moves_clear_the_memory(tracker):
+    tracker.observe(noisy(3))
+    tracker.reset()
+    assert tracker.observe(noisy(1)).uncertain and tracker.frames == 1
+    tracker.observe(noisy(3), "right")
+    assert tracker.frames == 2
+    tracker.observe(noisy(1), "advance_5")  # the camera moved: start again
+    assert tracker.frames == 1
+
+
+def test_tracker_restarts_after_an_unannounced_jump(tracker):
+    tracker.observe(noisy(1))
+    tracker.observe(noisy(3), "right")
+    result = tracker.observe(noisy(5), "left")  # suddenly branch C
+    assert tracker.frames == 1 and result.candidates[0].branch_id == "C"
+
+
+def test_tracker_clamps_at_the_album_edge(tracker):
+    tracker.observe(noisy(5))
+    for _ in range(3):  # the album only has one look to the right
+        result = tracker.observe(noisy(7), "right")
+    assert result.candidates[0].viewpoint_id == "C_right"
+
+
+def test_tracker_rejects_links_that_break_the_convention(album):
+    from lungloc import Tracker
+
+    rows = [json.loads(line) for line in (album / "views.jsonl").read_text().splitlines()]
+    (album / "views.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")  # yaw is 0 everywhere
+    with pytest.raises(ValueError, match="look convention"):
+        Tracker(Localizer(build_index(album, TinyEncoder()), TinyEncoder()))
