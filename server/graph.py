@@ -1,6 +1,8 @@
 """Airway branch graph: nearest branch to a point, and shortest routes.
 
-Placeholder for Esra's guidance/ routing. Reads sim/airway_graph.json.
+Reads Esra's agreed graph file guidance/airway_graph.json (BronchSim branch ids b0-b10)
+and normalizes it to what the page needs: id, name, parent, radius, points.
+The full routing (directions, lengths) lives in guidance/airway_graph.py.
 """
 from __future__ import annotations
 
@@ -10,7 +12,7 @@ from collections import deque
 from pathlib import Path
 from typing import Optional, Sequence
 
-GRAPH_PATH = Path(__file__).resolve().parent.parent / "sim" / "airway_graph.json"
+GRAPH_PATH = Path(__file__).resolve().parent.parent / "guidance" / "airway_graph.json"
 
 Vec = Sequence[float]
 
@@ -32,10 +34,15 @@ def _seg_dist(p: Vec, a: Vec, b: Vec) -> float:
 
 class AirwayGraph:
     def __init__(self, path: Path = GRAPH_PATH) -> None:
-        self.raw = json.loads(Path(path).read_text())
-        self.branches = {b["id"]: b for b in self.raw["branches"]}
+        src = json.loads(Path(path).read_text())
+        branches = [{"id": b["id"], "name": b.get("name", b["id"]),
+                     "parent": b.get("parent_branch", b.get("parent")),
+                     "radius": (sum(b["radii"]) / len(b["radii"])) if b.get("radii") else b.get("radius", 1.0),
+                     "points": b["points"]} for b in src["branches"]]
+        self.raw = {"units": src.get("units"), "branches": branches}  # served at /graph
+        self.branches = {b["id"]: b for b in branches}
         self.adj: dict[str, set[str]] = {k: set() for k in self.branches}
-        for b in self.raw["branches"]:
+        for b in branches:
             if b.get("parent"):
                 self.adj[b["id"]].add(b["parent"])
                 self.adj[b["parent"]].add(b["id"])

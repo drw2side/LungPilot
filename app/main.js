@@ -6,6 +6,7 @@ import { createMap } from "./map.js";
 const SEND_HZ = 4;
 const $ = (id) => document.getElementById(id);
 const graph = await (await fetch("/graph")).json();
+const NAME = Object.fromEntries(graph.branches.map(b => [b.id, b.name]));
 
 const state = {
   est: null,            // latest estimate message
@@ -112,7 +113,7 @@ function redraw() {
   list.innerHTML = "";
   for (const c of m?.candidates ?? []) {
     const li = document.createElement("li");
-    li.innerHTML = `${c.branch} <span class="score">similarity ${c.score.toFixed(3)}</span>`;
+    li.innerHTML = `${c.branch} ${NAME[c.branch] ?? ""} <span class="score">similarity ${c.score.toFixed(3)}</span>`;
     list.appendChild(li);
   }
   const st = $("status");

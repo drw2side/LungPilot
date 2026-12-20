@@ -8,7 +8,7 @@ page sends a frame -> localizer -> guide -> page shows the estimate. Every messa
 | `main.py` | Routes: `/` (page), `/graph` (airway graph), `/ws` (the loop) |
 | `session.py` | Per-page state: visits, target, fallback switch, Lose tracking / Reveal |
 | `mock.py` | Fake localizer and guide (placeholders for `localization/` and `guidance/`) |
-| `graph.py` | Reads `sim/airway_graph.json`: nearest branch, shortest route, nearest unvisited |
+| `graph.py` | Reads `guidance/airway_graph.json` (Esra's graph): nearest branch, shortest route, nearest unvisited |
 | `recorder.py` | Saves frames to `recordings/<time>/` as JPEGs plus `log.jsonl` |
 | `replay.py` | Runs a recording back through the localizer offline |
 | `trials.py` | One record per Lose tracking -> Reveal cycle in `logs/trials.jsonl` |

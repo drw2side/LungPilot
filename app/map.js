@@ -19,20 +19,21 @@ export function createMap(container, graph, onPick) {
 
   const scene = new THREE.Scene();
   const group = new THREE.Group();
-  group.rotation.x = -Math.PI / 2; // airway runs down the screen
+  group.rotation.x = -Math.PI / 2; // graph z is up: show it as screen up
   scene.add(group);
 
-  const meshes = {}, tags = {};
+  const meshes = {}, tags = {}, names = {};
   const box = new THREE.Box3();
   for (const b of graph.branches) {
     const pts = b.points.map(p => new THREE.Vector3(...p));
     pts.forEach(p => box.expandByPoint(p));
     const curve = new THREE.CatmullRomCurve3(pts);
-    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, Math.max(0.25, b.radius * 0.35), 8, false),
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, Math.max(1, b.radius * 0.35), 8, false),
                                 new THREE.MeshBasicMaterial({ color: COLORS.unexplored }));
     mesh.userData.branch = b.id;
     group.add(mesh);
     meshes[b.id] = mesh;
+    names[b.id] = b.name;
     const el = document.createElement("div");
     el.className = "label";
     const tag = new CSS2DObject(el);
@@ -40,7 +41,7 @@ export function createMap(container, graph, onPick) {
     group.add(tag);
     tags[b.id] = el;
   }
-  const marker = new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const marker = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
   marker.visible = false;
   group.add(marker);
 
@@ -79,6 +80,7 @@ export function createMap(container, graph, onPick) {
         meshes[id].material.color.setHex(COLORS[kind]);
         const sym = { visited: "✓", unexplored: "○", candidate: "?", route: "→", target: "◎" }[kind];
         tags[id].textContent = `${id === state.located ? "● " : ""}${sym} ${id}`;
+        tags[id].title = names[id];
         tags[id].style.color = CSS[kind];
         tags[id].style.fontWeight = id === state.located ? "700" : "400";
       }

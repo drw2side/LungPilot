@@ -1,18 +1,18 @@
-// Scope camera view. Builds a placeholder airway from the graph file.
+// Scope camera view. Builds a stand-in airway (tubes along the centerlines) from Esra's graph file.
 // Egemen's BronchSim mesh replaces buildAirway(); keep applyAction / truePose / randomPlacement.
 import * as THREE from "three";
 
 export const TURN = Math.PI / 12; // 15°
-export const STEP = 0.5;          // scene units per advance
+export const STEP = 5;            // mm per advance (graph units, assumed mm)
 
 export function createScope(canvas, graph) {
   const renderer = new THREE.WebGLRenderer({ canvas, preserveDrawingBuffer: true, antialias: true });
   renderer.setSize(640, 640, false);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x100404);
-  scene.fog = new THREE.Fog(0x200808, 1, 30);
-  const camera = new THREE.PerspectiveCamera(80, 1, 0.05, 100);
-  camera.add(new THREE.PointLight(0xffe0d0, 40, 20));
+  scene.fog = new THREE.Fog(0x200808, 5, 160);
+  const camera = new THREE.PerspectiveCamera(80, 1, 0.3, 1000);
+  camera.add(new THREE.PointLight(0xffe0d0, 2.5, 0, 0));
   scene.add(camera, new THREE.AmbientLight(0x402020));
 
   const mat = new THREE.MeshStandardMaterial({ color: 0xc8706a, roughness: 0.7, side: THREE.BackSide });
@@ -28,7 +28,7 @@ export function createScope(canvas, graph) {
     camera.lookAt(pos.clone().add(dir));
   }
   const p0 = new THREE.Vector3(...start.points[0]), p1 = new THREE.Vector3(...start.points[1]);
-  place(p0.clone().lerp(p1, 0.2), p1.clone().sub(p0).normalize());
+  place(p0.clone(), p1.clone().sub(p0).normalize());
 
   const actions = {
     turn_left_15: () => camera.rotateY(TURN),

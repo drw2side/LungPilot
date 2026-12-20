@@ -93,7 +93,7 @@ class MockGuide:
             return Guidance(route=route, step=None)
         cur, nxt = graph.branches[branch], graph.branches[route[1]]
         if nxt.get("parent") == branch:      # going deeper: aim at the child's opening
-            aim = nxt["points"][0] if math.dist(pose["position"], nxt["points"][0]) > 2.0 else nxt["points"][1]
+            aim = nxt["points"][0] if math.dist(pose["position"], nxt["points"][0]) > 15.0 else nxt["points"][1]
         else:                                # going up: head back to this branch's start
             aim = cur["points"][0]
         return Guidance(route=route, step=step_toward(pose, aim))
