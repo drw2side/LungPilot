@@ -74,6 +74,10 @@ async def eval_step(body: dict) -> dict:
             _eval_sessions.clear()
         _eval_sessions[run] = Session(graph, new_localizer())
         _eval_sessions[run].localizer.reset()
+        nid = body.get("nodule")  # CT target mode for the mode harness (eval/run-modes.mjs)
+        _eval_sessions[run].set_nodule(next((n for n in nodules if n["id"] == nid), None))
+    if body.get("refined"):  # exact pose from refine.js, computed by the harness from frame + rough pose
+        _eval_sessions[run].set_refined(int(body["refined"].get("seq", -1)), body["refined"].get("pose") or {})
     msg = {"seq": body.get("seq", 0), "image": body.get("image", ""), "last_action": body.get("last_action")}
     out = await run_in_threadpool(_eval_sessions[run].frame, msg)
     out.pop("map", None)
