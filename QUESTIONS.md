@@ -40,6 +40,13 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Ayşegül (localization)
 
+- [ ] **Please answer first: OK to change your `localization/lungloc/index.py`?** The guidance arrow often
+  points the wrong way with the real localizer, because the pose has no `up` (full write-up under Kayra).
+  The fix keeps the new `up` field from `views.jsonl`: one field in `Viewpoint` and one line in
+  `build_index`. Kayra or I can do it, or you can. Tell us which. (Egemen, 2026-12-20)
+- [ ] **Please do not rebuild your album or index yet.** Wait until `feat/simulator` is merged into `main`.
+  Albums rendered before that have no `up`, so they would need to be made again. The pictures themselves
+  do not change, so your 0.02 cut-off stays valid. (Egemen, 2026-12-20)
 - [x] The full album is ready and works much better than `album_v0`, so please build on it. From one
   picture: 314 / 330 right (was 283), and looking backward 312 / 330 (was 60). It also has looks up to
   30°, so `predict()` can follow a second turn, where `album_v0` ended after one. Suggested
@@ -176,6 +183,10 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Kayra (app, server)
 
+- [ ] **OK to merge `feat/simulator` into `main`?** The arrow fix below needs it. It adds the full album
+  script with `up`, exact positioning in `sim/src/refine.js` and Egemen's pitch notes. It changes only
+  `sim/` and `docs/`, includes Ayşegül's tracking, and all tests pass. After merging, everyone with an
+  index renders the album and builds it again. (Egemen, 2026-12-20)
 - [x] **Bug: guidance often points the wrong way with the real localizer.** `est.pose` in
   `server/real_localizer.py` has no `up`, so `step_toward()` assumes the head is up, but our camera
   has the patient's front up. On 330 validation starts and every target, 645 of the 712 steps that
