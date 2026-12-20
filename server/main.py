@@ -25,6 +25,15 @@ ROOT = Path(__file__).resolve().parent.parent
 APP_DIR = ROOT / "app"
 
 app = FastAPI(title="LungPilot")
+
+
+@app.middleware("http")
+async def no_stale_pages(request, call_next):
+    """Browsers must re-check page files after every pull, or an old main.js can meet a new
+    index.html and the buttons do nothing (Egemen's report). no-cache still reuses unchanged files."""
+    response = await call_next(request)
+    response.headers.setdefault("Cache-Control", "no-cache")
+    return response
 graph = AirwayGraph()
 nodules = build_nodules(graph)
 
