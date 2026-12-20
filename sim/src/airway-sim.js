@@ -31,6 +31,22 @@ export const loadAirway = () => assets ??= Promise.all([
   load("../airway_graph_mm.json").then((r) => r.json()), load("../assets/airway.glb").then((r) => r.arrayBuffer()),
 ]).then(([graph, glb]) => ({ graph, geometry: parseGlb(glb) }));
 
+// The model is cut open at the top of the trachea (its only hole), so looking up showed the black
+// background through a jagged opening. This closed tube continues the trachea upward, a bit wider than
+// the cut so its rim hides the seam, narrowing and closed at the far end, where the light fades to dark.
+const TOP = { p: [-6.8, 47.1, 88.2], up: [0.05, -0.44, 0.896], r: 13.5, length: 45, rEnd: 7 };
+function topCap(material) {
+  const m = new THREE.Group();
+  const tube = new THREE.CylinderGeometry(TOP.rEnd, TOP.r, TOP.length, 48, 8, true);   // y axis, narrower toward the top
+  tube.translate(0, TOP.length / 2 - 3, 0);                                            // start 3 mm inside the cut
+  // a long pointed end instead of a flat lid, so it fades into the dark like a real airway going on
+  const end = new THREE.CylinderGeometry(0.01, TOP.rEnd, 30, 48, 6, true).translate(0, TOP.length - 3 + 15, 0);
+  m.add(new THREE.Mesh(tube, material), new THREE.Mesh(end, material));
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...TOP.up).normalize());
+  m.position.fromArray(TOP.p);
+  return m;
+}
+
 /** One scope view. Everything that affects how a picture looks is set here, so all renders match. */
 export function createScopeView(canvas, size, geometry) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -44,7 +60,9 @@ export function createScopeView(canvas, size, geometry) {
   lamp.position.set(0.4, 0.4, 0);
   camera.add(lamp);
   scene.add(camera, new THREE.AmbientLight(0xffc8bc, 0.12));
-  scene.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0xd98078, roughness: 0.5, side: THREE.DoubleSide })));
+  const wall = new THREE.MeshStandardMaterial({ color: 0xd98078, roughness: 0.5, side: THREE.DoubleSide });
+  scene.add(new THREE.Mesh(geometry, wall));
+  scene.add(topCap(wall));
   return { renderer, scene, camera };
 }
 

@@ -197,6 +197,17 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
     can be those two and the result will often be `uncertain` there. Egemen marks these
     spots `near_junction` and I will report them separately. (Ayşegül)
 
+- [ ] **For Egemen and Ayşegül: I changed `sim/src/airway-sim.js` to close the black hole at the top of the
+  trachea.** The mesh has exactly one open end (checked every edge): the cut at the top of the trachea, so
+  looking up showed the black background through a jagged hole. `topCap()` adds a closed tube that continues
+  the trachea upward and narrows into the dark; it is in `createScopeView`, so live view, album and refiner
+  all match. About 1,600 trachea album pictures change, so please re-render and rebuild before your next run:
+  `cd sim && node scripts/render-album.mjs --name full_v2 --spacing 2 --max-turn 30 --grid --backward`, then
+  `cd localization && ../.venv/bin/python -m lungloc.build_index ../sim/data/full_v2 data/index`.
+  Results with the new album and index: test starts (seed 1) unchanged, 67/73/72 away from splits and
+  25/30/31 near splits; mode test explore-all now 10/10 runs reach all 11 branches. Egemen, OK with the cap,
+  or would you rather do it in the mesh? (Kayra, 2026-12-20)
+
 ## Kayra (app, server)
 
 - [x] **Fixed in your `app/main.js`: the big arrow on the camera view never appeared, only its text.**
