@@ -21,6 +21,7 @@ export async function createScope(canvas) {
     frame: () => sim.capture(),              // clean 448 px JPEG, same settings as the reference pictures
     truePose: () => sim.truePose(),          // evaluator, Reveal and fallback only
     randomPlacement: () => sim.randomStart(),
+    setPose: (pose) => sim.setPose(pose),     // resume a saved session: {position, quaternion}
     // Exact pose from a frame and a rough pose {position, direction, up} (never the true pose).
     // Returns {position, direction, up, error} or null when the match is not trustworthy.
     async refine(image, rough) {

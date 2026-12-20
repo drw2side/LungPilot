@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>LungPilot</title>
+<title>LungPilot · Robotic bronchoscopy simulation</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
@@ -13,8 +13,96 @@
 </script>
 </head>
 <body>
-<main>
-  <section class="scope">
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">LungPilot</span>
+    <span class="subtitle">Robotic bronchoscopy simulation</span>
+    <span class="badge" title="Proof of concept. Simulated airway and scope, synthetic targets.">Simulation · not for clinical use</span>
+  </div>
+  <ol class="steps" aria-label="Steps">
+    <li id="stepCt" class="active"><button class="steplink" id="backToCt" disabled>1 · Start</button></li>
+    <li id="stepMap">2 · Airway map</li>
+    <li id="stepNav">3 · Navigate</li>
+  </ol>
+  <button id="realBtn" class="ghost small-btn">How it maps to a real robot</button>
+  <button id="newSession" class="small-btn" hidden title="Back to the start screen; the current run is reset">New session</button>
+  <p id="conn" class="conn">Connecting…</p>
+</header>
+
+<!-- Step 1 and 2: choose explore (no CT) or CT target; CT upload and airway map building (proof of concept) -->
+<section id="setup" class="setup">
+  <div class="card setup-left">
+    <div id="recent" class="recent" hidden>
+      <div class="recent-head"><h3>Recent sessions <span class="small">(this browser only)</span></h3><button id="recentClear" class="link">Clear</button></div>
+      <ul id="recentList" class="recent-list"></ul>
+    </div>
+
+    <h2 class="title">How do you want to start?</h2>
+
+    <div class="choice">
+      <h3 class="choice-title"><span class="cn">A</span> Explore the airways <span class="tag ok">no CT needed</span></h3>
+      <p class="small">Drive the robotic scope and visit every branch. LungPilot tracks where you are and checks off each branch.</p>
+      <button id="skipCt" class="primary wide">Start exploring →</button>
+    </div>
+
+    <div class="choice">
+      <h3 class="choice-title"><span class="cn">B</span> Go to a target from a CT</h3>
+      <p class="small">Load a chest CT. LungPilot builds the airway map, finds the nodules and guides the scope to one.</p>
+    <label id="drop" class="drop" tabindex="0">
+      <input type="file" id="ctFile" accept=".zip,.dcm,.nii,.gz,.mha,.nrrd" hidden>
+      <span class="drop-icon" aria-hidden="true">⬆</span>
+      <span class="drop-main">Drop a CT file here or <u>choose a file</u></span>
+      <span class="drop-sub">DICOM folder as .zip, .dcm, .nii or .nii.gz</span>
+    </label>
+    <div class="or"><span>or</span></div>
+    <button id="demoCt" class="wide ct-btn">Use the sample CT</button>
+    <p class="note">The sample is a synthetic chest CT made from the bundled <a href="https://github.com/andreajonas/bronchsimulator" target="_blank" rel="noopener">BronchSim</a> airway, with 3 synthetic nodules (<a href="/demo/lungpilot_synthetic_chest_ct.nii.gz" download>download it, 1.9 MB</a>).
+    Proof of concept: NIfTI slices are really read and shown, but whichever CT you choose, the airway map and targets are the bundled ones. Your file stays in this browser and is not uploaded.</p>
+    </div>
+
+    <div id="pipeline" class="pipeline" hidden>
+      <p id="ctName" class="ctname"></p>
+      <ol id="stages" class="stages"></ol>
+      <div id="buildDone" class="build-done" hidden>
+        <p id="buildSummary"></p>
+        <h3 class="findings-title">Findings from CT</h3>
+        <ul id="findings" class="findings"></ul>
+        <p id="autoNav" class="small">Opening the simulation…</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card setup-right">
+    <div class="preview-grid">
+      <figure class="slice-fig">
+        <canvas id="slice" width="320" height="320" aria-label="CT slice preview"></canvas>
+        <figcaption id="sliceCap">Axial CT slice</figcaption>
+      </figure>
+      <figure class="tree-fig">
+        <div id="preview" class="preview-map" aria-label="Airway map being built">
+          <div id="previewEmpty" class="empty"><span>The 3D airway map is built here from the CT.<br>Choose <b>B</b> and load a CT to see it here.</span></div>
+        </div>
+        <figcaption>Airway map</figcaption>
+      </figure>
+    </div>
+    <p id="previewHint" class="small center"></p>
+  </div>
+</section>
+
+<dialog id="realDialog" class="real-dialog">
+  <div class="card-head">
+    <h2 class="title">From this simulation to a real robotic bronchoscopy</h2>
+    <button id="realClose" class="ghost" style="margin-left:auto">Close</button>
+  </div>
+  <div id="realModal"></div>
+</dialog>
+
+<!-- Step 3: navigation -->
+<main id="nav" class="nav" hidden>
+  <section class="card scope-card">
+    <div class="card-head">
+      <h2 class="title">Scope camera <span class="tag">simulated</span></h2>
+    </div>
     <div class="scope-wrap">
       <canvas id="scope" aria-label="Scope camera view"></canvas>
       <svg id="arrow" class="arrow" viewBox="-50 -50 100 100" hidden aria-hidden="true">
@@ -24,55 +112,105 @@
       <div id="countdown" class="countdown" hidden></div>
       <div id="lostBanner" class="lost" hidden>Tracking lost</div>
     </div>
-    <div class="controls">
-      <button id="lose" class="warn">Lose tracking</button>
-      <button id="find1">Find me: 1 move</button>
-      <button id="find3">Find me: up to 3</button>
-      <button id="reveal">Reveal</button>
+    <p id="status" class="status"></p>
+    <p id="reason" class="small center"></p>
+
+    <div class="control-groups">
+      <div class="group">
+        <h3>Steer the robot</h3>
+        <div class="dpad">
+          <button data-act="turn_up_15" class="d-up" title="Turn up 15° (↑)">↑</button>
+          <button data-act="turn_left_15" class="d-left" title="Turn left 15° (←)">←</button>
+          <button data-act="turn_right_15" class="d-right" title="Turn right 15° (→)">→</button>
+          <button data-act="turn_down_15" class="d-down" title="Turn down 15° (↓)">↓</button>
+        </div>
+        <div class="push">
+          <button data-act="advance_5" title="Advance 5 mm (W)">Advance <kbd>W</kbd></button>
+          <button data-act="retreat_5" title="Retreat 5 mm (S)">Retreat <kbd>S</kbd></button>
+        </div>
+        <button id="retract" class="retract" title="Hold to pull the scope back slowly (R)">Hold to retract <kbd>R</kbd></button>
+      </div>
+      <div class="group">
+        <h3>Tracking test</h3>
+        <button id="lose" class="warn">Lose tracking</button>
+        <button id="find1">Find me · 1 move</button>
+        <button id="find3">Find me · up to 3</button>
+        <button id="reveal">Reveal true position</button>
+      </div>
     </div>
-    <p class="hint">Arrow keys turn 15° · W / S advance and retreat 5 mm. Airway model: <a href="https://github.com/andreajonas/bronchsimulator">BronchSim</a> (A. Jonas, H. Guo, C. Le Castillo), CC BY 4.0, modified</p>
+    <div id="revealBox" class="reveal" hidden></div>
   </section>
 
-  <aside class="panel">
-    <h1>LungPilot</h1>
-    <p id="conn" class="conn">Connecting…</p>
+  <section class="card map-card">
+    <div class="card-head">
+      <span id="modeLabel" class="mode-label"></span>
+      <div class="modes" role="radiogroup" aria-label="Mode" hidden>
+        <label><input type="radio" name="mode" value="explore" checked><span>Explore all</span></label>
+        <label id="ctTab" title="Load a CT on the Start screen to get targets"><input type="radio" name="mode" value="ct"><span>CT target</span></label>
+      </div>
+      <select id="nodule" aria-label="CT target" hidden></select>
+      <div class="view-tools">
+        <div class="seg small-seg" role="radiogroup" aria-label="Map view">
+          <label><input type="radio" name="view" value="3d" checked><span>3D</span></label>
+          <label><input type="radio" name="view" value="tree"><span>Schematic</span></label>
+        </div>
+        <label class="follow" title="Keep the scope in the middle of the map"><input type="checkbox" id="follow" checked> Follow scope</label>
+        <button id="resetView" class="ghost" title="Reset the 3D view">Reset view</button>
+      </div>
+    </div>
 
-    <h2>Mode</h2>
-    <div class="modes" role="radiogroup">
-      <label><input type="radio" name="mode" value="explore" checked> Explore all</label>
-      <label><input type="radio" name="mode" value="ct"> CT target</label>
+    <div class="map-box">
+      <div id="map" class="map" aria-label="Airway map"></div>
+      <svg id="minimap" class="minimap" aria-label="Explored airway schematic" hidden></svg>
+      <span id="covSummary" class="cov"></span>
     </div>
-    <div id="ctBox" hidden>
-      <select id="nodule" aria-label="CT target"></select>
-      <p id="ctInfo" class="small"></p>
-    </div>
-    <div id="exploreBox">
-      <p id="exploreSummary" class="small"></p>
-      <ul id="checklist" class="checklist"></ul>
-    </div>
-
-    <div id="map" class="map" aria-label="Airway map"></div>
     <p class="legend">
-      <span class="k teal">✓ visited</span><span class="k amber">? uncertain</span><span class="k gray">· opening not entered</span>
-      <span class="k blue">→ route</span><span class="k violet">◎ target</span><span class="k red">⬤ nodule</span><span class="k">● you are here</span>
+      <span class="chip c-here">● scope tip ▼ facing</span>
+      <span class="chip c-here">··· path travelled</span>
+      <span class="chip c-visited">✓ visited</span>
+      <span class="chip c-cand">? possible location</span>
+      <span class="chip c-front">· seen, not entered</span>
+      <span class="chip c-unexp">unexplored</span>
+      <span class="chip c-route">→ route</span>
+      <span class="chip c-target">◎ target</span>
+      <span class="chip c-nodule">⬤ nodule</span>
+      <span class="chip c-truth">◌ true position (after Reveal)</span>
     </p>
-    <h2>Explored so far <span id="covSummary" class="small"></span></h2>
-    <svg id="minimap" class="minimap" aria-label="Explored airway minimap"></svg>
-    <p class="small">Click a branch to set it as the target. <button id="clearTarget" class="link">Clear target</button></p>
+    <p class="small">Drag to rotate, scroll to zoom. Click a branch to make it the target. <button id="clearTarget" class="link">Clear target</button></p>
 
-    <h2>Where am I?</h2>
-    <ol id="candidates"></ol>
-    <p id="status"></p>
-    <p id="reason" class="small"></p>
-    <div id="revealBox" class="reveal" hidden></div>
-
-    <h2>Options</h2>
-    <label><input type="checkbox" id="fallback"> Use simulator pose (fallback)</label>
-    <label><input type="checkbox" id="record"> Record frames</label>
-    <p id="recInfo" class="small"></p>
-    <p class="small">Last move: <span id="action">none</span></p>
-  </aside>
+    <div class="sub-grid">
+      <div class="sub">
+        <h3 id="modeTitle">Explore all</h3>
+        <p id="resumeNote" class="small resume-note"></p>
+        <div id="ctBox" hidden>
+          <p class="small">Findings from CT: pick a nodule to navigate to.</p>
+          <ul id="ctFindings" class="findings compact"></ul>
+          <p id="ctInfo" class="small"></p>
+        </div>
+        <div id="exploreBox">
+          <p id="exploreSummary" class="small"></p>
+          <ul id="checklist" class="checklist"></ul>
+        </div>
+      </div>
+      <div class="sub">
+        <h3>Where am I?</h3>
+        <ol id="candidates"></ol>
+        <details class="advanced">
+          <summary>Advanced</summary>
+          <label><input type="checkbox" id="fallback"> Use simulator pose (fallback)</label>
+          <label><input type="checkbox" id="record"> Record frames</label>
+          <p id="recInfo" class="small"></p>
+          <p class="small">Last move: <span id="action">none</span></p>
+        </details>
+      </div>
+    </div>
+  </section>
 </main>
+
+<footer class="foot">
+  LungPilot is a student proof of concept: a simulated robotic bronchoscope in a CT-derived airway model. Not a medical device.
+  Airway model: <a href="https://github.com/andreajonas/bronchsimulator" target="_blank" rel="noopener">BronchSim</a> (A. Jonas, H. Guo, C. Le Castillo), CC BY 4.0, modified.
+</footer>
 <script type="module" src="main.js"></script>
 </body>
 </html>
