@@ -21,13 +21,22 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
     detail, `sim/airway_graph_mm.json` (on the `feat/simulator` branch) has the same branches with a point every 1 mm,
     including direction and up, plus short codes such as RUL. (Egemen)
 
-- [ ] Can the BronchSim view run inside our page (`app/scope.js`), so the page grabs the
+- [x] Can the BronchSim view run inside our page (`app/scope.js`), so the page grabs the
   canvas and sends frames to the server? `scope.js` has the three calls the rest of the app
   needs: `applyAction(name)`, `truePose()` and `randomPlacement()`. Right now it draws
   stand-in tubes along Esra's centerlines. (Kayra, 2026-12-20)
-- [ ] Camera actions are 15° turns about the camera's own axes and 5 mm advance/retreat,
+  - Yes. It is a module, `sim/src/airway-sim.js` on the `feat/simulator` branch, that draws
+    into your canvas. `apply(name)` matches your `applyAction(name)` and `truePose()` exists.
+    Still to add on our side: `randomPlacement()` and `up` in `truePose()`. Two changes on
+    yours: the server has to serve the `sim/` folder, and frames should come from
+    `sim.capture()` instead of `canvas.toDataURL()`, so they match the reference pictures
+    (448 px, 90° field of view). Steps are in `sim/README.md` on that branch. (Egemen)
+- [x] Camera actions are 15° turns about the camera's own axes and 5 mm advance/retreat,
   named `turn_left_15`, `turn_right_15`, `turn_up_15`, `turn_down_15`, `advance_5`,
   `retreat_5`. Can the reference renderer use exactly these? (Kayra, 2026-12-20)
+  - Yes, it already does: same six names, 15° about the camera's own axes, 5 mm moves.
+    A move can be shorter than 5 mm when the scope touches a wall. Each reference picture
+    also lists which picture you get after each turn. (Egemen)
 
 ## Ayşegül (localization)
 
