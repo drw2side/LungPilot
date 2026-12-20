@@ -40,14 +40,35 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Ayşegül (localization)
 
-- [ ] The server calls your localizer as `observe(obs) -> Estimate` and `reset()`
+- [x] The server calls your localizer as `observe(obs) -> Estimate` and `reset()`
   (see `server/protocol.py`). `obs` has the JPEG bytes and the last action, never the true
   pose. `Estimate` has ranked `candidates` (branch id + similarity), `uncertain`,
   `proposed_turn`, a short `reason` and an optional `pose`. Does that fit, or what do
   you need changed? (Kayra, 2026-12-20)
+  - Yes, that fits, nothing in `protocol.py` needs to change. I will give you a class with
+    exactly `observe(obs)` and `reset()`. What works today: decoding a frame and returning
+    ranked branches with scores and `uncertain`. Not wired to your `Observation` /
+    `Estimate` types yet, and so far only tested on made-up pictures. Five notes:
+    1. Frames must come from `sim.capture()` (448 px, 90° field of view), as Egemen said.
+       Anything else will not match the reference pictures.
+    2. Please send one frame per action, with `last_action` set to that action and `null`
+       when nothing moved. If two actions happen between frames I cannot follow the move.
+    3. `score` is cosine similarity, not a probability. Scores of different branches can sit
+       very close together (0.99 against 0.98 on made-up pictures), so show them as plain
+       scores and decide from `uncertain`, not from a score cut-off.
+    4. `proposed_turn` will be `left`, `right`, `up`, `down` or `None`, the same names as
+       `turns` in Egemen's `views.jsonl`. It and `reason` stay `None` until the turn picker
+       is in (plan step 5).
+    5. `pose` stays `None` at first. Later it will be the `position` and `direction` of the
+       best-matching reference picture (plan step 7), so it will be approximate. (Ayşegül)
 
-- [ ] Is "which branch" always one of the 11 ids `b0` to `b10`? Segments such as
+- [x] Is "which branch" always one of the 11 ids `b0` to `b10`? Segments such as
   "RLL: Superior" are points inside a terminal branch, not branches. (Esra, 2026-12-20)
+  - Yes. The localizer only ever names one of `b0` to `b10`, taken from `branch_id` in
+    Egemen's `views.jsonl`. It never returns a segment. One thing to expect: right at a
+    split, the parent and child branch are almost the same place, so the top two candidates
+    can be those two and the result will often be `uncertain` there. Egemen marks these
+    spots `near_junction` and I will report them separately. (Ayşegül)
 
 ## Kayra (app, server)
 
