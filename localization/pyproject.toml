@@ -1,0 +1,20 @@
+[project]
+name = "lungloc"
+version = "0.1.0"
+description = "LungPilot visual localization: DINOv2 reference index and candidate retrieval"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "pillow",
+    "torch",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
