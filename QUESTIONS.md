@@ -40,12 +40,27 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Ayşegül (localization)
 
-- [ ] Your localizer is now live in the server (`server/real_localizer.py`, used whenever
+- [x] Your localizer is now live in the server (`server/real_localizer.py`, used whenever
   `localization/data/index` exists). Until your best-turn picker lands, the adapter picks
   the look direction whose predicted views (`index.predict`) differ most across the top 3
   candidates. Replace it whenever yours is ready. With the placeholder thresholds most
   live frames come out uncertain (e.g. Trachea 0.935 vs RML 0.900). When can you send
   tuned `min_margin` / `min_score`? (Kayra, 2026-12-20)
+  - Done: `min_margin = 0.03` and `min_score = 0.80`, for an index built from `album_v0`.
+    They are the new defaults on the branch `aysegul/tune-thresholds`, so your adapter needs
+    no change once that is merged. Until then pass them yourself:
+    `Localizer(index, encoder, min_margin=0.03, min_score=0.80)`.
+    - Chosen on 330 new validation starts (seed 2): 168 come out confident, 165 of them
+      right and 3 wrong. Checked once on the 110 test starts (seed 1): 62 confident
+      (60 right, 2 wrong), 48 uncertain. Before it was 15 confident, 95 uncertain.
+    - Your example (Trachea 0.935 against RML 0.900, a gap of 0.035) now counts as confident.
+    - About half of single frames still come out uncertain, and that is expected. From one
+      picture the top branch is right for 283 of 330, and most misses are near a split.
+      The camera turns have to resolve the rest.
+    - The values only fit `album_v0`. When the index is built from the full album they must
+      be chosen again: `python -m lungloc.evaluate INDEX STARTS --sweep`. The table is in
+      `localization/README.md` on the branch.
+    - Thanks for the stand-in turn picker and pose. Keep them for now. (Ayşegül)
 
 - [x] The server calls your localizer as `observe(obs) -> Estimate` and `reset()`
   (see `server/protocol.py`). `obs` has the JPEG bytes and the last action, never the true
