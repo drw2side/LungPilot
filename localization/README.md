@@ -4,7 +4,7 @@ Works out which airway branch the camera is in, using only the camera picture.
 
 It compares the current frame with a stored set of reference pictures ("the index") and returns the most similar branches with their scores. When the best branches score too close together, it says it is uncertain. After a look left, right, up or down it combines the new view with the earlier ones.
 
-**Status:** runs end to end through the server and the evaluation harness. Use the **full album** (9,150 pictures), not the first rough one (`album_v0`, 445 pictures): from a single frame the top branch is right for 314 of 330 validation starts with the full album, against 283 with the rough one. All numbers here are from validation starts (seed 2). The test starts (seed 1) have not been run with the full album.
+**Status:** runs end to end through the server and the evaluation harness. Use the **full album** (9,150 pictures), not the first rough one (`album_v0`, 445 pictures): from a single frame the top branch is right for 314 of 330 validation starts with the full album, against 283 with the rough one. Final test and validation results are under "What the looks buy".
 
 ## Setup
 
@@ -92,23 +92,45 @@ result = tracker.observe(next_frame, "turn_left_15")
 tracker.reset()                              # when the camera is relocated
 ```
 
-### What the looks buy (validation, seed 2)
+### What the looks buy
 
-Kayra's harness (`node eval/run-eval.mjs --count 220 --seed 2`), full album, up to 3 looks. "Correct" means confident and right, "wrong" means confident and wrong.
+Kayra's harness (`eval/run-eval.mjs`), full album, up to 3 looks. "Correct" means confident and right, "wrong" means confident and wrong; the rest stayed uncertain.
 
-| | Away from splits (143 starts) | | | Near a split (77 starts) | | |
-| --- | --- | --- | --- | --- | --- | --- |
-| Policy | Correct | Wrong | Unresolved | Correct | Wrong | Unresolved |
-| Single frame | 119 | 0 | 24 | 36 | 1 | 40 |
-| Random looks | 138 | 0 | 5 | 57 | 2 | 18 |
-| Chosen looks | 138 | 0 | 5 | 54 | 2 | 21 |
+| Starts | Policy | Away from splits: correct | Wrong | Near a split: correct | Wrong |
+| --- | --- | --- | --- | --- | --- |
+| **Seed 1, final test, run once** | Single frame | 67/73 | 0 | 25/37 | 0 |
+| | Random looks | 73/73 | 0 | 30/37 | 0 |
+| | Chosen looks | 72/73 | 0 | 31/37 | 2 |
+| Seed 2, 220 starts, used for tuning | Single frame | 119/143 | 0 | 36/77 | 1 |
+| | Random looks | 138/143 | 0 | 57/77 | 2 |
+| | Chosen looks | 138/143 | 0 | 54/77 | 2 |
+| Seed 3, 660 fresh validation starts | Single frame | 402/464 | 0 | 100/196 | 0 |
+| | Random looks | 453/464 | 0 | 136/196 | 3 |
+| | Chosen looks | 459/464 | 0 | 150/196 | 7 |
 
-What this does and does not show:
+- **Looking around helps** on every set.
+- **Chosen looks beat random looks on the largest set only.** Seeds 1 and 2 show no difference, but few of their starts needed a look (18 and 64, against 158 in seed 3). On seed 3, against the average of 40 random runs replayed offline, chosen looks resolved 8.9 more of 62 away from splits (95% bootstrap interval 5.1 to 12.7) and 10.7 more of 96 near a split (4.2 to 17.2).
+- **Near a split, chosen looks may also be confidently wrong more often:** 7 against 4.2 on average (difference interval -1.2 to 7.6).
+- **Combining the views probably helps.** Offline on seed 3, the tracker resolved 57 of 62 away from splits against 50 for last-frame-only with its own turn picker (interval for the difference 1 to 13), and 50 against 44 of 96 near a split (-3 to 15).
+- Seed 3 was run after the final test. Nothing was tuned on it, and it does not replace the seed 1 result.
 
-- Looking around helps: 138 of 143 resolved against 119 from one frame, with none confidently wrong away from splits.
-- **Chosen looks do not beat random looks here.** The difference is within a few starts either way.
-- **Combining the views does not measurably beat judging only the last frame.** In an offline replay of the same starts, last-frame-only resolved 137 of 143 and the tracker 138.
-- Most of the gain over the first results came from the full album and its cut-off, not from tracking.
+A look-ahead picker was also tried: imagine each leading branch is the true one and choose the look after which it would lead most. It did not beat the current rule on seed 3 (56 against 57 away from splits; near a split 47 to 53 against 50, with more wrong answers), so it was not added.
+
+## Look-alike branches
+
+Single frame, 330 validation starts (seed 2), full album, default cut-offs. Counts are small, so read this as "which pairs show up", not as rates.
+
+**Wrong top branch: 16 of 330.** 15 of those are near a split, and 10 of the 15 name the parent or child of the true branch. The only miss away from a split is LUL named as LLL.
+
+**Uncertain: 91 of 330.** The two leading branches were:
+
+| Where | Uncertain | Parent and child | Siblings | Not directly connected |
+| --- | --- | --- | --- | --- |
+| Near a split | 61 | 38 | 12 | 11 |
+| Away from splits | 30 | 5 | 5 | 20 |
+
+- **Near a split** the pair is mostly two names for almost the same place. Most common: LMB / LULB (8), RMB / RUL (8), LULB / LLL (6).
+- **Away from splits** the pair is mostly two different places that look alike. Most common, 3 each: LLL / LUL, RML / LUL, BI / LLL, RUL / LUL, RLL / RML. Several of these are in opposite lungs.
 
 ## Use it from the server (Kayra)
 
@@ -147,8 +169,5 @@ All embeddings are unit length, so a dot product is the cosine similarity.
 ## Not done yet
 
 - Following `advance` and `retreat` along the airway graph. Today a move clears the memory.
-- A look picker that beats random looks. The current rule (predicted views differ most) does not.
-- The full album has not been run on the test starts (seed 1). Kayra runs that after merging.
-- Look-alike branch pairs are not listed.
 - The pose is the position and direction of the best-matching album picture, so it is approximate.
 - The optional learned next-view predictor (small MLP) is not built. Prediction is by lookup only.
