@@ -5,13 +5,21 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Egemen (sim)
 
-- [ ] Are the units in BronchSim's `airway.data.js` millimetres? The file only
+- [x] Are the units in BronchSim's `airway.data.js` millimetres? The file only
   says `scale: 1`. Guidance step sizes ("advance 5 mm") depend on it. (Esra, 2026-12-20)
-- [ ] Does the simulator move or rotate the model after loading, or use the data
+  - Yes, use millimetres. The file does not state a unit, but the sizes fit an adult
+    airway (the trachea is about 17 mm wide) and the radii match the mesh walls.
+    BronchSim enlarges everything by 1.2x on screen. Do not apply that. (Egemen)
+- [x] Does the simulator move or rotate the model after loading, or use the data
   coordinates as they are? If it does, what is the transform? (Esra, 2026-12-20)
-- [ ] Is `guidance/airway_graph.json` (format in `guidance/GRAPH_FORMAT.md`) OK as
+  - Our simulator uses the data coordinates as they are: no moving, rotating,
+    mirroring or scaling. +x is the patient's left, +y the back, +z the head. (Egemen)
+- [x] Is `guidance/airway_graph.json` (format in `guidance/GRAPH_FORMAT.md`) OK as
   the agreed graph file, with BronchSim's branch ids `b0` to `b10`? Tell us what to
   change by 0:30. (Esra, 2026-12-20)
+  - Yes, agreed, nothing to change. The simulator uses the same ids. If you want finer
+    detail, `sim/airway_graph_mm.json` (on the `feat/simulator` branch) has the same branches with a point every 1 mm,
+    including direction and up, plus short codes such as RUL. (Egemen)
 
 - [ ] Can the BronchSim view run inside our page (`app/scope.js`), so the page grabs the
   canvas and sends frames to the server? `scope.js` has the three calls the rest of the app
