@@ -153,3 +153,25 @@ def test_bad_neighbors_are_rejected(album):
         f.write(json.dumps(view("C", "C_left2", image="images/C_left.jpg", turns={"left": "does_not_exist"})) + "\n")
     with pytest.raises(ValueError):
         build_index(album, TinyEncoder())
+
+
+def test_score_starts_and_summarize(index, album, tmp_path):
+    from lungloc.evaluate import score_starts, summarize
+
+    starts = tmp_path / "starts"
+    (starts / "images").mkdir(parents=True)
+    truth = []
+    for name, seed, branch in [("s0", 5, "C"), ("s1", 4, "B"), ("s2", 1, "A"), ("s3", 3, "B")]:
+        Image.fromarray(noisy(seed)).save(starts / "images" / f"{name}.jpg", quality=95)
+        truth.append({"image": f"images/{name}.jpg", "id": name, "branch_id": branch, "near_junction": name == "s2"})
+    (starts / "truth.jsonl").write_text("\n".join(json.dumps(t) for t in truth) + "\n")
+
+    rows = score_starts(Localizer(index, TinyEncoder()), starts)
+    assert [r["top"] for r in rows[:2]] == ["C", "B"]
+    assert rows[3]["top"] == "A"  # labelled B on purpose: a confident wrong answer
+    assert rows[2]["margin"] < 0.03 and rows[2]["near_junction"]  # the look-alike view
+
+    s = summarize(rows, min_margin=0.03, min_score=0.5)
+    assert s["starts"] == 4 and s["uncertain"] == 1
+    assert (s["confident"], s["confident_right"], s["confident_wrong"]) == (3, 2, 1)
+    assert summarize(rows, min_margin=0.03, min_score=1.1)["confident"] == 0
