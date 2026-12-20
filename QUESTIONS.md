@@ -199,8 +199,8 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Kayra (app, server)
 
-- [ ] **Please merge `feat/simulator` into `main` before the demo.** It has every commit up to `2d69f20` plus
-  three fixes, and it merges cleanly:
+- [ ] **`feat/simulator` is merged into `main`. Please pull, restart the server and reload the page on the demo
+  Mac, then tick this.** It brings three fixes:
   1. **The picture could show the lung from outside.** The drawn view cut through walls when it had to catch
      up, and the scope could slip out of the open top of the trachea. Now 0 of about 48,000 checked positions
      are outside (`sim/scripts/check-walls.mjs`). The AI's test pictures are identical, so all results stand.
@@ -208,7 +208,7 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
      from the simulator: after 20 moves 0.83 mm typically, 25 mm at worst. With the simulator's own limits it
      is 0.00 and 0.1 mm. `run-modes.mjs` gave the same outcomes before and after (6 CT runs, 1 explore run).
   3. The page now checks for a newer graph file, so an old cached copy cannot leave the scope black.
-  After merging: restart the server and reload the page. No new album or index needed. (Egemen, 2026-12-20)
+  No new album or index needed. (Egemen, 2026-12-20)
 - [ ] **"Biopsy position reached" can appear too early.** In `run-modes.mjs` (seed 2), 2 of 6 CT runs were really
   more than 10 mm away: `rll_superior` from `start_011` claimed 5.3 mm, true 14.5, and `rul_apical` from
   `start_000` claimed 9.9, true 11.4. Same before and after our change. Suggestion (not tested): say "reached"

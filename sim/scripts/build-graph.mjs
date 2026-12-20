@@ -3,8 +3,9 @@
 import fs from "node:fs";
 import vm from "node:vm";
 import * as THREE from "../vendor/three/three.module.min.js";
+import { loadMesh } from "./mesh.mjs";
 
-const root = new URL("../", import.meta.url);
+const root = new URL("../", import.meta.url), { wallDistance } = loadMesh();
 const ctx = { window: {} };
 vm.runInNewContext(fs.readFileSync(new URL("vendor/bronchsim/airway.data.js", root), "utf8"), ctx);
 const src = ctx.window.AIRWAY_DATA.branches;
@@ -32,7 +33,7 @@ const branches = src.map((b) => {
     let k = 0; while (k < cum.length - 2 && cum[k + 1] < s) k++;
     const f = (s - cum[k]) / (cum[k + 1] - cum[k]);
     const r = b.points[k].r * (1 - f) + b.points[k + 1].r * f;
-    return { s: +(u * length).toFixed(2), p: r3(p.toArray()), dir: r3(d.toArray()), up: r3(up.toArray()), r: +r.toFixed(3) };
+    return { s: +(u * length).toFixed(2), p: r3(p.toArray()), dir: r3(d.toArray()), up: r3(up.toArray()), r: +r.toFixed(3), wall: +wallDistance(r3(p.toArray())).toFixed(3) };   // r: BronchSim radius, wall: measured on the mesh
   });
   return {
     id: b.id, code: CODES[b.id], name: b.name, lobe: b.lobe,
