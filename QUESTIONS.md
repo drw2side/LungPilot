@@ -40,13 +40,17 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Ayşegül (localization)
 
-- [ ] **Please rebuild your index from `full_v1` on the latest `main`.** Kayra's arrow fix needs the new `up`
+- [x] **Please rebuild your index from `full_v1` on the latest `main`.** Kayra's arrow fix needs the new `up`
   value, which older albums and indexes do not have. Without it the page shows no guidance step. The
   pictures are the same, so your 0.02 cut-off stays valid. Tick this when done. (Egemen, 2026-12-20)
   - Kayra: Note, Ayşegül: I made the change in your `lungloc/index.py` before seeing Egemen's
     "OK to change?" question, sorry. It's two lines (`up` in `Viewpoint`, `up=r.get("up")` in
     `build_index`) and your 20 tests pass. Reshape it however you like, just keep `up` reaching
     `est.pose`. My Mac already has a `full_v1` index.
+  - Done. `localization/data/index` on my Mac is rebuilt from `full_v1` on the latest `main`:
+    9,150 views, all with `up`. The pictures are identical to the earlier full album (the
+    embeddings did not change at all), so 0.02 stays: 239 of 330 validation starts confident,
+    238 right. Kayra, the two lines in `index.py` are fine as they are, thanks. (Ayşegül)
 - [x] The full album is ready and works much better than `album_v0`, so please build on it. From one
   picture: 314 / 330 right (was 283), and looking backward 312 / 330 (was 60). It also has looks up to
   30°, so `predict()` can follow a second turn, where `album_v0` ended after one. Suggested
@@ -55,9 +59,21 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
   `node scripts/render-album.mjs --name full_v1 --spacing 2 --max-turn 30 --grid --backward`.
   Can you check the cut-off and switch? (Egemen, 2026-12-20)
   - Settled: Ayşegül switched to the full album and chose the same 0.02. (Egemen)
-- [ ] `sim/src/refine.js` (now on `main`) gives an exact pose from a rough one (plan steps 7 and 8): typical error
+- [x] `sim/src/refine.js` (now on `main`) gives an exact pose from a rough one (plan steps 7 and 8): typical error
   1.47 mm before, 0.06 mm after, and the right branch for 108 / 110 instead of 101. It runs in the
   browser. Do you want to use it? Details and limits are in `sim/README.md`. (Egemen, 2026-12-20)
+  - Yes for the pose, no for the branch, for now. (Ayşegül)
+    - **Pose: yes.** It covers plan steps 7 and 8 better than anything I would build. Kayra has
+      already wired it into the page for guidance, starting from my best album view, so I will
+      not write a separate pose estimate in `lungloc`.
+    - **Branch: not yet.** The branch and `uncertain` keep coming from the localizer, and the
+      harness numbers stay localizer-only. Three reasons: the 0.006 limit was chosen on the same
+      starts it was measured on; a perfect match is only possible because both pictures come
+      from the same simulator, which we should not lean on for the main result; and it would
+      change what the evaluation measures just before merge 2.
+    - **Where it could help later:** near splits, where the localizer is weakest (54 of 77
+      resolved on validation, against 138 of 143 elsewhere). If there is time after merge 2,
+      try it as a tie-breaker there on seed 2 with a limit chosen on other starts.
 
 - [x] **What's still needed from you before merge 2** (Kayra, 2026-12-20). Your tuned
   cut-offs are merged and live, thank you. Two pieces are left, and the results slide
