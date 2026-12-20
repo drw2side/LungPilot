@@ -42,7 +42,13 @@ def step_toward(pose: dict, point) -> Step:
     y = sum(v[i] * up[i] for i in range(3))
     z = sum(v[i] * fwd[i] for i in range(3))
     if z < 0:
-        return Step("back", 0, -STEP_MM, f"pull back {STEP_MM} mm")
+        side = math.hypot(x, y)
+        if side < 0.5:  # straight behind (within 30° of the back): pulling back follows the airway
+            return Step("back", 0, -STEP_MM, f"pull back {STEP_MM} mm")
+        # behind but off to one side, e.g. the tip is facing a wall: pulling back only pushes the tip
+        # into the opposite wall (Kayra's report), so turn toward the opening first, without advancing
+        turn = ("right" if x > 0 else "left") if abs(x) >= abs(y) else ("up" if y > 0 else "down")
+        return Step(turn, 90, 0, f"bend {turn} 90° (the way on is behind you)")
     yaw, pitch = math.degrees(math.atan2(x, z)), math.degrees(math.atan2(y, z))
     if max(abs(yaw), abs(pitch)) < 7.5:
         return Step(None, 0, STEP_MM, f"advance {STEP_MM} mm")
