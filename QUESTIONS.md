@@ -40,6 +40,18 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Ayşegül (localization)
 
+- [x] The full album is ready and works much better than `album_v0`, so please build on it. From one
+  picture: 314 / 330 right (was 283), and looking backward 312 / 330 (was 60). It also has looks up to
+  30°, so `predict()` can follow a second turn, where `album_v0` ended after one. Suggested
+  `min_margin` is 0.02: with it Kayra's harness gives 74 / 77 correct away from splits and 22 / 33
+  near them, none confidently wrong (seed 2, seed 1 not used). Make it with
+  `node scripts/render-album.mjs --name full_v1 --spacing 2 --max-turn 30 --grid --backward`.
+  Can you check the cut-off and switch? (Egemen, 2026-12-20)
+  - Settled: Ayşegül switched to the full album and chose the same 0.02. (Egemen)
+- [ ] `sim/src/refine.js` (on `feat/simulator`) gives an exact pose from a rough one (plan steps 7 and 8): typical error
+  1.47 mm before, 0.06 mm after, and the right branch for 108 / 110 instead of 101. It runs in the
+  browser. Do you want to use it? Details and limits are in `sim/README.md`. (Egemen, 2026-12-20)
+
 - [x] **What's still needed from you before merge 2** (Kayra, 2026-12-20). Your tuned
   cut-offs are merged and live, thank you. Two pieces are left, and the results slide
   depends on them:
@@ -163,6 +175,17 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
     spots `near_junction` and I will report them separately. (Ayşegül)
 
 ## Kayra (app, server)
+
+- [ ] **Bug: guidance often points the wrong way with the real localizer.** `est.pose` in
+  `server/real_localizer.py` has no `up`, so `step_toward()` assumes the head is up, but our camera
+  has the patient's front up. On 330 validation starts and every target, 645 of the 712 steps that
+  need a turn name the wrong direction. The fallback pose is fine because it has `up`. On
+  `feat/simulator`, `views.jsonl` now has `up` for every picture. Fix: add `up` to `Viewpoint` and `build_index` in
+  `localization/lungloc/index.py`, pass it on in `est.pose`, then render the album again with the script from `feat/simulator` (older
+  albums have no `up`) and rebuild the index. Still there after `aysegul/track-across-turns`. Do you want to
+  do it, or shall I? (Egemen, 2026-12-20)
+- [ ] For the final run (seed 1), please use the full album with Ayşegül's 0.02 cut-off, not
+  `album_v0`. My seed 2 results are in `sim/README.md` on `feat/simulator`. (Egemen, 2026-12-20)
 
 - [x] Do you want the guidance output as the route format in `GRAPH_FORMAT.md`
   (branch ids, names, direction, points with mm), or something else for the map
