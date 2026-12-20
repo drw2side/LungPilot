@@ -4,7 +4,7 @@ A browser-based bronchoscopy training prototype. The user drives a virtual scope
 
 **Core question:** when two airway branches look alike, can the agent choose a camera movement that reveals which branch it is in?
 
-This is a simulation-based training concept. It does not establish clinical safety, detect lesions or demonstrate navigation in real patients. See [LungPilot.md](LungPilot.md) for the full build brief.
+This is a simulation-based training concept. It does not establish clinical safety, detect lesions or demonstrate navigation in real patients. See [LungPilot.md](LungPilot.md) for the full build brief and [PLAN.md](PLAN.md) for who does what, in order.
 
 ## Repository layout
 
