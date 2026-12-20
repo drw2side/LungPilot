@@ -206,11 +206,17 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
   `docs/images/lookalike_lingula.jpg` (left lung) and `docs/images/lookalike_rml.jpg` (right lung), both
   on `main`. Egemen asks the audience which is which, so please leave the labels off.
   (Egemen, 2026-12-20)
-- [ ] **The page needs the internet: `app/index.html` loads Three.js from `cdn.jsdelivr.net`.** If the
+- [x] **The page needs the internet: `app/index.html` loads Three.js from `cdn.jsdelivr.net`.** If the
   venue Wi-Fi drops and the file is not cached, the scope view will not load. The same version is already
   in the repo at `sim/vendor/three/three.module.min.js`. Can you point the import map at it, and try one
   full demo with Wi-Fi off on the demo Mac? That also checks that DINOv2 loads offline there. Not tested
   by us. (Egemen, 2026-12-20)
+  **Kayra:** Done. The import map now uses `/sim/vendor/three/three.module.min.js`, and the two addons the
+  map needs (OrbitControls, CSS2DRenderer, same 0.170.0) are in `app/vendor/three/addons/`. After a reload
+  the page makes no requests outside localhost. DINOv2 comes from the torch hub cache
+  (`~/.cache/torch/hub`), which torch uses without the network once it is there, so the Mac must have run
+  the server once online first. A full Wi-Fi-off run on the demo Mac is still to do; I will do it with
+  you before the demo.
 - [x] **The wall fix works, but it now loops: "turn back left", "look right", "turn back left", ...**
   Thanks for the quick fix. I followed only the on-screen instructions for 60 steps on `f08d30b`. It no
   longer drifts into a wall, but from step 41 to 60, near the LULB split, it swapped between one look
