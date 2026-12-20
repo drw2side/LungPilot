@@ -4,11 +4,11 @@
 
 ## 0:30 - 1:15, problem (yaklaşık 45 saniye)
 
-> Bronkoskopla akciğerin içine bakınca gördüğünüz şey bu: dar bir tünel ve birkaç karanlık delik.
+> Bronkoskop, akciğerin içini gösteren ince bir kamera. Doktorun ekranda gördüğü şey bu: hava yolunun küçük bir kısmı ve ileride ayrılan yollar.
 >
 > Şimdi şu iki görüntüye bakın. Biri sol akciğerden, biri sağ akciğerden. Hangisi hangisi?
 >
-> İşte problem bu. Hava yolları sürekli ikiye ayrılıyor ve hepsi birbirine benziyor. Nerede olduğunu kaybetmek, aynı yere iki kez girmek ve bir dalı tamamen atlamak çok kolay.
+> İşte problem bu. Hava yolları sürekli ikiye ayrılıyor ve hepsi birbirine benziyor. Nerede olduğunu karıştırmak, aynı dalı tekrar kontrol etmek ya da bir dalı tamamen atlamak çok kolay.
 >
 > Elinde harita olması da yetmiyor, önce haritada nerede olduğunu bilmen lazım. Biz de içinde gezebileceğiniz, kaybolabileceğiniz bir akciğer simülasyonu yaptık. Kaybolunca yapay zekaya soruyorsunuz: ben neredeyim?
 
