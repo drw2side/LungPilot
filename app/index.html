@@ -25,6 +25,7 @@
     <li id="stepNav">3 · Navigate</li>
   </ol>
   <button id="realBtn" class="ghost small-btn">How it maps to a real robot</button>
+  <button id="newSession" class="small-btn" hidden title="Back to the start screen; the current run is reset">New session</button>
   <p id="conn" class="conn">Connecting…</p>
 </header>
 
@@ -136,7 +137,8 @@
 
   <section class="card map-card">
     <div class="card-head">
-      <div class="modes" role="radiogroup" aria-label="Mode">
+      <span id="modeLabel" class="mode-label"></span>
+      <div class="modes" role="radiogroup" aria-label="Mode" hidden>
         <label><input type="radio" name="mode" value="explore" checked><span>Explore all</span></label>
         <label id="ctTab" title="Load a CT on the Start screen to get targets"><input type="radio" name="mode" value="ct"><span>CT target</span></label>
       </div>

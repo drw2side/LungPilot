@@ -143,12 +143,15 @@ $("clearTarget").onclick = () => { state.target = null; send({ type: "set_target
 function showNav(on) {
   state.started = on;
   $("setup").hidden = on; $("nav").hidden = !on;
-  $("backToCt").disabled = !on;
+  $("newSession").hidden = !on;
   $("stepCt").className = on ? "done" : "active";
   $("stepMap").className = on ? "done" : "";
   $("stepNav").className = on ? "active" : "";
 }
-$("backToCt").onclick = () => showNav(false);
+// The mode is fixed for a run: to change it, start a new session (a fresh page and server session).
+$("newSession").onclick = () => {
+  if (confirm("Start a new session? The current run (visited branches, target) is reset.")) location.reload();
+};
 let ctLoaded = false;   // CT target mode needs a CT (sample or file); Explore all never does
 function setCtLoaded(on) {
   ctLoaded = on;
@@ -286,6 +289,8 @@ function drawModePanel(m, ap) {
   const ct = !!state.nodule;
   $("ctBox").hidden = !ct; $("exploreBox").hidden = ct; $("nodule").hidden = !ct;
   $("modeTitle").textContent = ct ? "CT target" : "Explore all";
+  $("modeLabel").textContent = ct ? "Mode: CT target" : "Mode: Explore all (no CT)";
+  $("modeLabel").classList.toggle("ct", ct);
   for (const li of $("ctFindings").children) li.classList.toggle("on", li.dataset.id === state.nodule);
   if (ct) {
     const n = noduleById[state.nodule];

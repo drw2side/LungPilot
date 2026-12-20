@@ -195,3 +195,6 @@ button.ct-btn:hover:not(:disabled) { background:#ff8179; }
 .findings li .small { display:block; margin:2px 0 0; font-size:12px; }
 .findings button { background:var(--red); border-color:var(--red); color:#2a0b09; font-weight:650; font-size:13px; white-space:nowrap; }
 .findings button:hover:not(:disabled) { background:#ff8179; }
+
+.mode-label { font-weight:650; font-size:14px; padding:7px 14px; border-radius:10px; border:1px solid #1f5a53; color:var(--teal); background:#10231f; }
+.mode-label.ct { border-color:#5a2c2a; color:var(--red); background:#21171a; }
