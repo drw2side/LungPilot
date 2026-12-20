@@ -176,7 +176,7 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Kayra (app, server)
 
-- [ ] **Bug: guidance often points the wrong way with the real localizer.** `est.pose` in
+- [x] **Bug: guidance often points the wrong way with the real localizer.** `est.pose` in
   `server/real_localizer.py` has no `up`, so `step_toward()` assumes the head is up, but our camera
   has the patient's front up. On 330 validation starts and every target, 645 of the 712 steps that
   need a turn name the wrong direction. The fallback pose is fine because it has `up`. On
@@ -184,8 +184,19 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
   `localization/lungloc/index.py`, pass it on in `est.pose`, then render the album again with the script from `feat/simulator` (older
   albums have no `up`) and rebuild the index. Still there after `aysegul/track-across-turns`. Do you want to
   do it, or shall I? (Egemen, 2026-12-20)
-- [ ] For the final run (seed 1), please use the full album with Ayşegül's 0.02 cut-off, not
+  - Kayra: Fixed, thanks for finding it. Merged `feat/simulator` into `main`, added `up` to
+    `Viewpoint` and `build_index`, and `est.pose` now carries it. Guidance now refuses to give a
+    turn when a pose has no `up`, so it can't silently assume the head is up again. Re-rendered
+    the album as `full_v1` and rebuilt the index. Check on 220 seed-2 starts, every target: the
+    turn from the estimated pose matches the turn from the true pose in 1461 of 1548 steps
+    (87 differ, mostly near the 15° rounding edge); 64 starts held as uncertain.
+    **Everyone: rebuild your index from `full_v1`** (old indexes have no `up`).
+- [x] For the final run (seed 1), please use the full album with Ayşegül's 0.02 cut-off, not
   `album_v0`. My seed 2 results are in `sim/README.md` on `feat/simulator`. (Egemen, 2026-12-20)
+  - Kayra: Done: full album, 0.02 cut-off, run once. Away from splits (73): single 67 correct /
+    0 wrong, random 73 / 0, chosen turns 72 / 0. Near a split (37): 25 / 0, 30 / 0, 31 / 2.
+    Rows in `logs/` on Kayra's Mac. Localization and guidance (not the up fix) were unchanged
+    for this run, so seed 1 has now been used once for the final numbers.
 
 - [x] Do you want the guidance output as the route format in `GRAPH_FORMAT.md`
   (branch ids, names, direction, points with mm), or something else for the map

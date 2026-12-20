@@ -28,6 +28,7 @@ class Viewpoint:
     pitch_deg: float = 0.0
     position: list[float] | None = None
     direction: list[float] | None = None
+    up: list[float] | None = None  # camera up (patient's front at yaw/pitch 0); needed for guidance turns
     # action name -> viewpoint_id seen after that 15 degree look (`turns` in views.jsonl)
     neighbors: dict[str, str] = field(default_factory=dict)
 
@@ -135,6 +136,7 @@ def build_index(album: str | Path, encoder: Encoder, batch_size: int = 32) -> Re
             pitch_deg=r.get("pitch_deg", 0.0),
             position=r.get("position"),
             direction=r.get("direction"),
+            up=r.get("up"),
             neighbors=r.get("turns", {}),
         )
         for r in rows

@@ -30,7 +30,7 @@ def _cross(a, b):
 def step_toward(pose: dict, point) -> Step:
     """Bearing of `point` in the camera frame -> one bend + advance command."""
     pos, fwd = pose["position"], _norm(pose["direction"])
-    up = _norm(pose.get("up") or [0, 0, 1])
+    up = _norm(pose["up"])
     right = _norm(_cross(fwd, up))
     up = _cross(right, fwd)  # re-orthogonalise
     v = _norm([point[i] - pos[i] for i in range(3)])
@@ -60,7 +60,7 @@ class Guide:
         if route is None:
             return Guidance(route=[branch], step=Step(None, 0, 0, "all branches visited"))
         ids = route.branch_ids
-        if pose is None or "position" not in pose or "direction" not in pose:
+        if pose is None or not all(pose.get(k) for k in ("position", "direction", "up")):  # no guessing the roll
             return Guidance(route=ids, step=None)
         line = route.polyline()
         pos = pose["position"]
