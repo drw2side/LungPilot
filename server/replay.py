@@ -19,6 +19,8 @@ def replay(folder: Path) -> None:
     graph = AirwayGraph()
     from .main import make_localizer
     localizer = make_localizer()
+    if hasattr(localizer, "session"):   # lungloc: model is shared, memory is per session
+        localizer = localizer.session()
     confident = correct = total = 0
     with open(folder / "log.jsonl") as f, open(folder / "replay.jsonl", "w") as out:
         for line in f:

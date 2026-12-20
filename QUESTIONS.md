@@ -40,18 +40,19 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Ayşegül (localization)
 
-- [ ] The full album is ready and works much better than `album_v0`, so please build on it. From one
+- [x] The full album is ready and works much better than `album_v0`, so please build on it. From one
   picture: 314 / 330 right (was 283), and looking backward 312 / 330 (was 60). It also has looks up to
   30°, so `predict()` can follow a second turn, where `album_v0` ended after one. Suggested
   `min_margin` is 0.02: with it Kayra's harness gives 74 / 77 correct away from splits and 22 / 33
   near them, none confidently wrong (seed 2, seed 1 not used). Make it with
   `node scripts/render-album.mjs --name full_v1 --spacing 2 --max-turn 30 --grid --backward`.
   Can you check the cut-off and switch? (Egemen, 2026-12-20)
+  - Settled: Ayşegül switched to the full album and chose the same 0.02. (Egemen)
 - [ ] `sim/src/refine.js` gives an exact pose from a rough one (plan steps 7 and 8): typical error
   1.47 mm before, 0.06 mm after, and the right branch for 108 / 110 instead of 101. It runs in the
   browser. Do you want to use it? Details and limits are in `sim/README.md`. (Egemen, 2026-12-20)
 
-- [ ] **What's still needed from you before merge 2** (Kayra, 2026-12-20). Your tuned
+- [x] **What's still needed from you before merge 2** (Kayra, 2026-12-20). Your tuned
   cut-offs are merged and live, thank you. Two pieces are left, and the results slide
   depends on them:
   1. **Tracking across turns (plan step 6).** After `reset()`, `observe(obs)` should combine
@@ -75,8 +76,36 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
   final run, which I'll do after merging.
   **When:** as soon as you can, before merge 2. Please reply here with a rough time, or say
   if you'd rather I write the tracking part.
+  - Both pieces are built and pushed: branch `aysegul/track-across-turns`, ready for a pull
+    request into `main`. No more time needed from my side before merge 2. (Ayşegül)
+    - **Tracking:** `lungloc.Tracker`, done the way you suggested. Each reference picture is a
+      guess, a turn moves it to the picture it should see next, and its score is the average
+      fit over all frames since `reset()`. `uncertain` comes from the combined scores. It
+      starts again from the new frame after `advance` / `retreat`, and when no leading guess
+      fits the new frame.
+    - **Turn picker:** `Tracker.propose_look()` returns `left` / `right` / `up` / `down` / `None`.
+      Same rule as your stand-in, but it follows the guesses after each turn and skips looks
+      that would show nothing new.
+    - **Interface kept:** `observe(obs) -> Estimate` and `reset()`. I changed your files to
+      wire it in, please review: `server/real_localizer.py` (`LunglocLocalizer.session()` gives
+      each page or run its own memory), `server/main.py` and `server/replay.py` (they call
+      `.session()`). One shared localizer would mix the views of different pages.
+    - **Please rebuild your index from the full album.** It matters more than the tracking:
+      single frame, the top branch is right for 314 of 330 validation starts, against 283
+      with `album_v0`. The default cut-off is now `min_margin = 0.02`, chosen for the full
+      album, so it does not fit an `album_v0` index. Commands:
+      `cd sim && node scripts/render-album.mjs --name full --spacing 2 --max-turn 30 --grid --backward`
+      then `cd localization && uv run python -m lungloc.build_index ../sim/data/full data/index`.
+    - **Validation run** (`node eval/run-eval.mjs --count 220 --seed 2`, full album), away
+      from splits, 143 starts: single 119 correct, random 138, active 138, 0 wrong in all
+      three. Near a split, 77 starts: single 36 correct / 1 wrong, random 57 / 2, active 54 / 2.
+    - **For the results slide, two things it does not show.** Chosen turns still do not beat
+      random turns. And combining the views does not measurably beat last-frame-only (137
+      against 138 of 143 in an offline replay of the same starts). So "only the last frame
+      counts" was not the reason. Looking around helps (119 to 138); which way you look
+      does not, so far. Seed 1 is left for you.
 
-- [ ] The evaluation harness is in `eval/` (`node eval/run-eval.mjs`). It runs single frame,
+- [x] The evaluation harness is in `eval/` (`node eval/run-eval.mjs`). It runs single frame,
   random turns and active turns on the same hidden starts and scores the localizer's
   estimate after the last move. Two things it relies on from you: (1) after your tracking
   step lands, does `observe()` combine evidence across moves itself (stateful between
@@ -86,6 +115,12 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
   7/17 away from splits vs 3/17 for single frame, 0 confidently wrong. I now pass your tuned
   cut-offs (0.03 / 0.80) in the adapter until your branch is merged.
   (Kayra, 2026-12-20)
+  - (1) Yes, from the branch `aysegul/track-across-turns` on. `observe()` now combines the
+    views since `reset()`, so the estimate after the last move reflects all of them. Details
+    in the answer above. (2) Confirmed: validation is seed 2, test is seed 1. I chose every
+    value on seed 2. Note for the write-up: I did run the 110 seed 1 starts once, single
+    frame, against the old `album_v0` index when checking the first cut-offs (62 confident,
+    60 right). I have not run seed 1 with the full album or with tracking. (Ayşegül)
 
 - [x] Your localizer is now live in the server (`server/real_localizer.py`, used whenever
   `localization/data/index` exists). Until your best-turn picker lands, the adapter picks
@@ -146,9 +181,10 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
   has the patient's front up. On 330 validation starts and every target, 645 of the 712 steps that
   need a turn name the wrong direction. The fallback pose is fine because it has `up`. `views.jsonl`
   now has `up` for every picture. Fix: add `up` to `Viewpoint` and `build_index` in
-  `localization/lungloc/index.py`, pass it on in `est.pose`, and rebuild the index. Do you want to
+  `localization/lungloc/index.py`, pass it on in `est.pose`, then render the album again with the script from `feat/simulator` (older
+  albums have no `up`) and rebuild the index. Still there after `aysegul/track-across-turns`. Do you want to
   do it, or shall I? (Egemen, 2026-12-20)
-- [ ] For the final run (seed 1), please use `full_v1` with the cut-off Ayşegül confirms, not
+- [ ] For the final run (seed 1), please use the full album with Ayşegül's 0.02 cut-off, not
   `album_v0`. My seed 2 results are in `sim/README.md`. (Egemen, 2026-12-20)
 
 - [x] Do you want the guidance output as the route format in `GRAPH_FORMAT.md`
