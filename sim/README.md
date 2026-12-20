@@ -32,7 +32,7 @@ node scripts/render-album.mjs --name full --spacing 2 --max-turn 30 --grid --bac
 
 ## Airway graph (Esra, Kayra)
 
-`airway_graph_mm.json`, rebuilt with `npm run graph`. The other file, `airway_graph.json`, is still Kayra's placeholder until we agree on one shared file. Branch ids match Esra's `guidance/airway_graph.json`. Units are the model's own, which fit adult airway sizes in mm. Do not apply BronchSim's 1.2x display scale.
+`airway_graph_mm.json`, rebuilt with `npm run graph`. The agreed graph file is Esra's `guidance/airway_graph.json`. This one has the same branches and ids with finer detail. Units are the model's own, which fit adult airway sizes in mm. Do not apply BronchSim's 1.2x display scale.
 
 - Axes: +x patient's left, +y back, +z head.
 - 11 branches with `id`, `code`, `parent`, `children`, `length_mm`.
