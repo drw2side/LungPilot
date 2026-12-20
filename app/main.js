@@ -5,6 +5,7 @@ import { createMap } from "./map.js";
 import { createMinimap } from "./minimap.js";
 import { createCtSetup } from "./ct-setup.js";
 import { renderRealSetup } from "./real-setup.js";
+import { renderSessions, saveSession } from "./sessions.js";
 
 const SEND_HZ = 4;
 const $ = (id) => document.getElementById(id);
@@ -69,7 +70,18 @@ function connect() {
 connect();
 
 const sentFrames = new Map(); // seq -> image, kept briefly for refinement
-let refining = false;
+let refining = false, lastRefined = null;
+// middle of each branch, for "somewhere in this branch" when only the branch is known
+const MID = Object.fromEntries(graph.branches.map(b => [b.id, b.points[Math.floor(b.points.length / 2)]]));
+// Where to draw "you are here": the system's own estimate, never the hidden truth (except in fallback mode).
+function hereFor(m) {
+  if (!m?.located || m.uncertain || state.lost) return null;
+  const name = `${code(m.located)}${NAME[m.located] && NAME[m.located] !== code(m.located) ? " · " + NAME[m.located] : ""}`;
+  if (m.pose_source === "simulator") { const t = scope.truePose(); return { position: t.position, direction: t.direction, name }; }
+  const p = m.pose_refined && lastRefined ? lastRefined : m.rough_pose;
+  if (p?.position) return { position: p.position, direction: p.direction, name };
+  return MID[m.located] ? { position: MID[m.located], name, approx: true } : null;
+}
 
 function sendFrame(action = null) {
   const s = seq++;
@@ -91,7 +103,7 @@ async function maybeRefine(msg) {
   refining = true;
   try {
     const r = await scope.refine(image, msg.rough_pose);
-    if (r) send({ type: "refined_pose", seq: msg.seq, pose: { position: r.position, direction: r.direction, up: r.up } });
+    if (r) { lastRefined = r; send({ type: "refined_pose", seq: msg.seq, pose: { position: r.position, direction: r.direction, up: r.up } }); }
   } catch (e) { console.warn("refine failed", e); }
   finally { refining = false; }
 }
@@ -160,8 +172,44 @@ function setCtLoaded(on) {
   $("ctTab").title = on ? "Navigate to a nodule found on the CT" : "Load a CT on the Start screen to get targets";
 }
 setCtLoaded(false);
+// ---------- recent sessions (browser only) ----------
+let run = null;   // the record of this run, saved every few seconds while navigating
+function saveRun() {
+  if (!run || !state.started) return;
+  const ap = state.nodule && state.est?.approach?.nodule === state.nodule ? state.est.approach : null;
+  const pose = scope.truePose();
+  Object.assign(run, {
+    updated: Date.now(), mode: state.nodule ? "ct" : "explore", nodule: state.nodule,
+    visited: [...new Set([...run.visitedBefore, ...state.visited])], total: graph.branches.length,
+    reached: run.reached || !!ap?.reached, toGo: ap?.to_exit_mm ?? run.toGo ?? null,
+    pose: { position: pose.position, quaternion: pose.quaternion },
+    trail: map.getTrail(),
+  });
+  const { visitedBefore, ...rec } = run;
+  saveSession(rec);
+}
+setInterval(saveRun, 3000);
+addEventListener("pagehide", saveRun);
+function beginRun(prev = null, ctFile = null) {
+  run = prev ? { ...prev, visitedBefore: prev.visited ?? [] }
+             : { id: Date.now(), started: Date.now(), visitedBefore: [], ctFile };
+}
+renderSessions({ nodules, onResume: (r) => {
+  const ct = r.mode === "ct";
+  if (ct) setCtLoaded(true);
+  document.querySelector(`input[name="mode"][value="${ct ? "ct" : "explore"}"]`).checked = true;
+  if (ct) $("nodule").value = r.nodule;
+  if (r.pose) scope.setPose(r.pose);
+  map.setTrail(r.trail);
+  beginRun(r);
+  showNav(true);
+  setMode();
+  if (r.visited?.length) $("resumeNote").textContent = `Resumed. Visited before: ${r.visited.length} of ${r.total} branches. The checklist below counts again from here.`;
+}});
+
 await createCtSetup({ graph, nodules, onDone: (noduleId) => {
   if (noduleId) setCtLoaded(true);
+  beginRun(null, noduleId ? $("ctName").textContent.split(" · ")[0] : null);
   // a finding picked on the CT step opens CT target mode for it; otherwise Explore all
   document.querySelector(`input[name="mode"][value="${noduleId ? "ct" : "explore"}"]`).checked = true;
   if (noduleId) $("nodule").value = noduleId;
@@ -178,6 +226,7 @@ for (const r of document.querySelectorAll('input[name="view"]')) r.onchange = ()
   $("map").hidden = tree; $("minimap").toggleAttribute("hidden", !tree); // SVG has no .hidden property $("resetView").hidden = tree;
 };
 $("resetView").onclick = () => map.resetView();
+$("follow").onchange = (e) => map.setFollow(e.target.checked);
 
 for (const n of nodules) $("nodule").add(new Option(`${n.label} (${code(n.exit.branch)})`, n.id));
 // findings from CT as cards in the CT target panel
@@ -281,7 +330,7 @@ function redraw() {
     nodule: state.nodule,
     route,
     truth: showTruth ? scope.truePose() : null,
-    here: m?.located && !m.uncertain ? (m.rough_pose?.position ?? null) : null,
+    here: hereFor(m),
   });
 }
 

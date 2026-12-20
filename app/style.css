@@ -198,3 +198,24 @@ button.ct-btn:hover:not(:disabled) { background:#ff8179; }
 
 .mode-label { font-weight:650; font-size:14px; padding:7px 14px; border-radius:10px; border:1px solid #1f5a53; color:var(--teal); background:#10231f; }
 .mode-label.ct { border-color:#5a2c2a; color:var(--red); background:#21171a; }
+
+/* ---------- recent sessions ---------- */
+.recent { margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--line); }
+.recent-head { display:flex; align-items:baseline; justify-content:space-between; }
+.recent-head h3 { margin:0 0 8px; }
+.recent-head .small { text-transform:none; letter-spacing:0; font-weight:400; }
+.recent-list { list-style:none; padding:0; margin:0; display:grid; gap:6px; max-height:220px; overflow:auto; }
+.recent-list li { display:flex; align-items:center; gap:8px; padding:7px 9px; border:1px solid var(--line); background:var(--panel2); border-radius:10px; }
+.recent-list li > div { flex:1; min-width:0; }
+.recent-list b { display:block; font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.recent-list .small { display:block; margin:0; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.recent-list button { font-size:13px; padding:5px 10px; }
+.rs-dot { width:9px; height:9px; border-radius:50%; background:var(--teal); flex:none; } .rs-dot.ct { background:var(--red); }
+.rs-del { padding:4px 7px !important; color:var(--muted); border-color:transparent; }
+.resume-note:empty { display:none; } .resume-note { color:var(--amber); }
+
+.map .here-tag { font:700 15px system-ui; color:#1b1500; background:#ffd23f; padding:5px 11px; border-radius:8px;
+  box-shadow:0 2px 10px rgba(0,0,0,.5); white-space:nowrap; pointer-events:none; }
+.map .here-tag.approx { background:#f5e6a8; }
+.follow { display:flex; align-items:center; gap:6px; margin:0; font-size:13px; color:var(--muted); }
+.c-here { color:#ffd23f; }
