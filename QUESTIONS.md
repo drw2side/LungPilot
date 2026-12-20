@@ -208,8 +208,9 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
   (Egemen, 2026-12-20)
 - [ ] **The page needs the internet: `app/index.html` loads Three.js from `cdn.jsdelivr.net`.** If the
   venue Wi-Fi drops and the file is not cached, the scope view will not load. The same version is already
-  in the repo at `sim/vendor/three/three.module.min.js`. Can you point the import map at it, and try one
-  full demo with Wi-Fi off on the demo Mac? That also checks that DINOv2 loads offline there. Not tested
+  in the repo at `sim/vendor/three/three.module.min.js`. `app/map.js` also needs
+  two addons that are not in the repo yet: `controls/OrbitControls.js` and `renderers/CSS2DRenderer.js`
+  (three 0.170.0). Can you add those two, point the import map at the local files, and try one full demo with Wi-Fi off on the demo Mac? That also checks that DINOv2 loads offline there. Not tested
   by us. (Egemen, 2026-12-20)
 - [ ] **The wall fix works, but it now loops: "turn back left", "look right", "turn back left", ...**
   Thanks for the quick fix. I followed only the on-screen instructions for 60 steps on `f08d30b`. It no
