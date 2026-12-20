@@ -72,8 +72,8 @@ export function createMap(container, graph, onPick = null, { labels: showLabels 
   const orient = (text, p) => { const el = document.createElement("div"); el.className = "orient"; el.textContent = text;
     const o = new CSS2DObject(el); o.position.copy(p); group.add(o); return el; };
   const mid = box.getCenter(new THREE.Vector3()), half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-  orient("R", new THREE.Vector3(mid.x - half.x - 12, mid.y, mid.z));
-  orient("L", new THREE.Vector3(mid.x + half.x + 12, mid.y, mid.z));
+  const orients = [orient("R", new THREE.Vector3(mid.x - half.x - 12, mid.y, mid.z)),
+                   orient("L", new THREE.Vector3(mid.x + half.x + 12, mid.y, mid.z))];
 
   const estMarker = new THREE.Mesh(new THREE.SphereGeometry(3.2, 20, 20), new THREE.MeshBasicMaterial({ color: 0xffffff }));
   const truthMarker = new THREE.Mesh(new THREE.SphereGeometry(2.6, 16, 16),
@@ -129,6 +129,7 @@ export function createMap(container, graph, onPick = null, { labels: showLabels 
   let reveal = Infinity, shellOpacity = 0.13;
   function applyReveal() {
     for (const id of Object.keys(meshes)) meshes[id].visible = depths[id] <= reveal;
+    for (const el of orients) el.style.visibility = reveal >= 0 || shellOpacity > 0 ? "" : "hidden";
     for (const id of Object.keys(tags)) if (showLabels) tags[id].style.visibility = depths[id] <= reveal ? "" : "hidden";
     if (shell) { shell.visible = shellOpacity > 0; shell.material.opacity = shellOpacity; }
   }

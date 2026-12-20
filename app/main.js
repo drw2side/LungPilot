@@ -156,7 +156,6 @@ await createCtSetup({ graph, nodules, onDone: (noduleId) => {
   showNav(true);
   setMode();
 } });
-renderRealSetup($("realInline"));
 renderRealSetup($("realModal"));
 $("realBtn").onclick = () => $("realDialog").showModal();
 $("realClose").onclick = () => $("realDialog").close();
@@ -169,6 +168,15 @@ for (const r of document.querySelectorAll('input[name="view"]')) r.onchange = ()
 $("resetView").onclick = () => map.resetView();
 
 for (const n of nodules) $("nodule").add(new Option(`${n.label} (${code(n.exit.branch)})`, n.id));
+// findings from CT as cards in the CT target panel
+nodules.forEach((n, i) => {
+  const li = document.createElement("li");
+  li.dataset.id = n.id; li.tabIndex = 0;
+  li.innerHTML = `<div><b>${i + 1}. ${n.label}</b><span class="small">${n.segment} · reached from ${code(n.exit.branch)}</span></div>`;
+  li.onclick = () => { $("nodule").value = n.id; setMode(); };
+  li.onkeydown = (e) => { if (e.key === "Enter") li.onclick(); };
+  $("ctFindings").appendChild(li);
+});
 function setMode() {
   const ct = document.querySelector('input[name="mode"]:checked').value === "ct";
   state.nodule = ct ? $("nodule").value : null;
@@ -269,6 +277,7 @@ function drawModePanel(m, ap) {
   const ct = !!state.nodule;
   $("ctBox").hidden = !ct; $("exploreBox").hidden = ct; $("nodule").hidden = !ct;
   $("modeTitle").textContent = ct ? "CT target" : "Explore all";
+  for (const li of $("ctFindings").children) li.classList.toggle("on", li.dataset.id === state.nodule);
   if (ct) {
     const n = noduleById[state.nodule];
     $("ctInfo").textContent = `Synthetic nodule, centre ${n.exit.wall_mm} mm from the airway, ` +

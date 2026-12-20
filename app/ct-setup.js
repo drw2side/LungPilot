@@ -13,11 +13,11 @@ const SAMPLE = "/demo/lungpilot_synthetic_chest_ct.nii.gz";
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 const STAGES = [
-  { text: "Reading CT slices", ms: 1600 },
-  { text: "Segmenting the airway lumen", ms: 1500 },
-  { text: "Extracting centerlines", ms: 1400 },
-  { text: "Labeling branches, building the airway graph", ms: 1100 },
-  { text: "Finding nodules (CT targets)", ms: 2100 },
+  { text: "Reading CT slices", ms: 1200 },
+  { text: "Segmenting the airway lumen", ms: 1000 },
+  { text: "Extracting centerlines", ms: 900 },
+  { text: "Labeling branches, building the airway graph", ms: 600 },
+  { text: "Finding nodules (CT targets)", ms: 1500 },
 ];
 
 export async function createCtSetup({ graph, nodules, onDone }) {
@@ -131,7 +131,7 @@ export async function createCtSetup({ graph, nodules, onDone }) {
     const r = await fetch(SAMPLE);
     start(r.ok ? new File([await r.blob()], SAMPLE.split("/").pop()) : null);
   };
-  $("startNav").onclick = () => onDone(null);
+  $("skipCt").onclick = () => onDone(null);
 
   let vol = null;
   async function start(file) {
@@ -145,7 +145,7 @@ export async function createCtSetup({ graph, nodules, onDone }) {
       catch (e) { info = ` · could not read it (${e.message}), showing the demo slices`; }
     } else if (file && !CT_EXT.test(file.name)) info = " · not a usual CT format, the demo continues anyway";
     $("ctName").textContent = file ? `${file.name} · ${(file.size / 1e6).toFixed(1)} MB${info}` : "Demo CT: BronchSim CT-derived airway";
-    $("pipeline").hidden = false; $("buildDone").hidden = true;
+    $("pipeline").hidden = false; $("buildDone").hidden = true; $("previewEmpty").hidden = true;
     $("previewHint").textContent = "Building the airway map…";
     const list = $("stages");
     list.innerHTML = STAGES.map(s => `<li><span class="ic">○</span><span>${s.text}</span><span class="bar"><i></i></span></li>`).join("");
@@ -174,6 +174,9 @@ export async function createCtSetup({ graph, nodules, onDone }) {
     $("previewHint").textContent = "Drag to rotate the airway map. Hover a finding to see it.";
     $("demoCt").disabled = false; drop.classList.remove("busy");
     running = false;
+    // go straight to the simulation, aimed at the first finding (the others can be picked there)
+    await sleep(1800);
+    onDone(nodules[0].id);
   }
 
   // slice index for a graph z (falls back to a fraction of the stack)

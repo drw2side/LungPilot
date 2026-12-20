@@ -173,6 +173,12 @@ ol { padding-left:20px; margin:0; } li { margin:2px 0; } li .score { color:var(-
 
 /* ---------- findings from CT ---------- */
 .findings-title { margin-top:4px; color:var(--red); }
+.skip { margin-top:8px; }
+.empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:20px;
+  color:var(--muted); font-size:15px; line-height:1.6; border:2px dashed #2c3940; border-radius:10px; z-index:1; pointer-events:none; }
+.findings.compact li { padding:7px 10px; cursor:pointer; }
+.findings.compact li.on { border-color:var(--red); background:#3a1f21; }
+.findings.compact li b { font-size:13px; }
 .findings { list-style:none; padding:0; margin:0 0 12px; display:grid; gap:8px; }
 .findings li { display:flex; align-items:center; gap:10px; padding:9px 11px; border:1px solid #5a2c2a; background:#21171a; border-radius:10px; }
 .findings li:hover { border-color:var(--red); }

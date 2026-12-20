@@ -41,6 +41,7 @@
     </label>
     <div class="or"><span>or</span></div>
     <button id="demoCt" class="primary wide">Use the sample CT</button>
+    <button id="skipCt" class="wide skip">Skip straight to the simulation →</button>
     <p class="note">The sample is a synthetic chest CT made from the bundled <a href="https://github.com/andreajonas/bronchsimulator" target="_blank" rel="noopener">BronchSim</a> airway, with 3 synthetic nodules (<a href="/demo/lungpilot_synthetic_chest_ct.nii.gz" download>download it, 1.9 MB</a>).
     Proof of concept: NIfTI slices are really read and shown, but whichever CT you choose, the airway map and targets are the bundled ones. Your file stays in this browser and is not uploaded.</p>
 
@@ -51,7 +52,7 @@
         <p id="buildSummary"></p>
         <h3 class="findings-title">Findings from CT</h3>
         <ul id="findings" class="findings"></ul>
-        <button id="startNav" class="wide">Explore all airways instead →</button>
+        <p id="autoNav" class="small">Opening the simulation…</p>
       </div>
     </div>
   </div>
@@ -63,16 +64,13 @@
         <figcaption id="sliceCap">Axial CT slice</figcaption>
       </figure>
       <figure class="tree-fig">
-        <div id="preview" class="preview-map" aria-label="Airway map being built"></div>
+        <div id="preview" class="preview-map" aria-label="Airway map being built">
+          <div id="previewEmpty" class="empty"><span>The 3D airway map is built here from the CT.<br>Press <b>Use the sample CT</b> to start.</span></div>
+        </div>
         <figcaption>Airway map</figcaption>
       </figure>
     </div>
     <p id="previewHint" class="small center">Choose a CT to start.</p>
-  </div>
-
-  <div class="card setup-real">
-    <h2 class="title">From this simulation to a real robotic bronchoscopy</h2>
-    <div id="realInline"></div>
   </div>
 </section>
 
@@ -164,7 +162,11 @@
     <div class="sub-grid">
       <div class="sub">
         <h3 id="modeTitle">Explore all</h3>
-        <div id="ctBox" hidden><p id="ctInfo" class="small"></p></div>
+        <div id="ctBox" hidden>
+          <p class="small">Findings from CT: pick a nodule to navigate to.</p>
+          <ul id="ctFindings" class="findings compact"></ul>
+          <p id="ctInfo" class="small"></p>
+        </div>
         <div id="exploreBox">
           <p id="exploreSummary" class="small"></p>
           <ul id="checklist" class="checklist"></ul>
