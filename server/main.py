@@ -50,6 +50,24 @@ def get_graph() -> dict:
     return graph.raw
 
 
+# ---- evaluation: the harness (eval/run-eval.mjs) sends frames only, never the true pose ----
+_eval_sessions: dict[str, Session] = {}
+
+
+@app.post("/eval/step")
+async def eval_step(body: dict) -> dict:
+    run = str(body.get("run", "default"))
+    if body.get("reset") or run not in _eval_sessions:
+        if len(_eval_sessions) > 200:
+            _eval_sessions.clear()
+        _eval_sessions[run] = Session(graph, localizer if LOCALIZER_NAME == "lungloc" else MockLocalizer(list(graph.branches)))
+        _eval_sessions[run].localizer.reset()
+    msg = {"seq": body.get("seq", 0), "image": body.get("image", ""), "last_action": body.get("last_action")}
+    out = await run_in_threadpool(_eval_sessions[run].frame, msg)
+    out.pop("map", None)
+    return {**out, "localizer": LOCALIZER_NAME}
+
+
 @app.websocket("/ws")
 async def ws(socket: WebSocket) -> None:
     await socket.accept()

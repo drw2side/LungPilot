@@ -38,7 +38,8 @@ class LunglocLocalizer:
         from lungloc import Localizer, ReferenceIndex
         from lungloc.encoder import DinoV2Encoder
 
-        self.loc = Localizer(ReferenceIndex.load(index_dir), DinoV2Encoder())
+        # Ayşegül's tuned cut-offs for album_v0 (validation seed 2); drop once aysegul/tune-thresholds is merged
+        self.loc = Localizer(ReferenceIndex.load(index_dir), DinoV2Encoder(), min_margin=0.03, min_score=0.80)
         self.index = self.loc.index
 
     def reset(self) -> None:

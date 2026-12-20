@@ -40,6 +40,17 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Ayşegül (localization)
 
+- [ ] The evaluation harness is in `eval/` (`node eval/run-eval.mjs`). It runs single frame,
+  random turns and active turns on the same hidden starts and scores the localizer's
+  estimate after the last move. Two things it relies on from you: (1) after your tracking
+  step lands, does `observe()` combine evidence across moves itself (stateful between
+  `reset()` calls), so the final estimate reflects all the views? Right now it only sees
+  the last frame. (2) I matched your split: test starts are **seed 1** (the harness default),
+  validation seed 2. First small run (22 starts, placeholder cut-offs): active turns resolved
+  7/17 away from splits vs 3/17 for single frame, 0 confidently wrong. I now pass your tuned
+  cut-offs (0.03 / 0.80) in the adapter until your branch is merged.
+  (Kayra, 2026-12-20)
+
 - [x] Your localizer is now live in the server (`server/real_localizer.py`, used whenever
   `localization/data/index` exists). Until your best-turn picker lands, the adapter picks
   the look direction whose predicted views (`index.predict`) differ most across the top 3
