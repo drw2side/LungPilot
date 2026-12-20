@@ -82,7 +82,7 @@ setInterval(() => { if (!state.finding) sendFrame(null); }, 1000 / SEND_HZ);
 // Exact pose (Egemen's render-and-compare) once the branch is confirmed, for precise guidance steps.
 // Uses only the frame and the localizer's rough pose. The server drops it as soon as the camera moves.
 async function maybeRefine(msg) {
-  if (refining || msg.pose_refined || !msg.located || !msg.rough_pose || msg.pose_source !== "localizer") return;
+  if (refining || msg.pose_refined || !msg.located || !msg.rough_pose || !["localizer", "tracked"].includes(msg.pose_source)) return;
   const image = sentFrames.get(msg.seq);
   if (!image) return;
   refining = true;
@@ -171,6 +171,7 @@ function redraw() {
   else if (m.stuck) { st.textContent = `Still uncertain, looks stopped helping: turn back ${m.undo_turn}`; st.className = "uncertain"; }
   else if (m.looks_spent) { st.textContent = "Still uncertain: advance to get a new view"; st.className = "uncertain"; }
   else if (m.uncertain) { st.textContent = `Still uncertain${m.proposed_turn ? `, suggests looking ${m.proposed_turn}` : ""}`; st.className = "uncertain"; }
+  else if (m.pose_source === "tracked") { st.textContent = `In ${code(m.located)} · tracked from ${m.tracked_moves} move(s)${m.pose_refined ? " · exact pose" : ""}`; st.className = "sure"; }
   else { st.textContent = `Located: ${code(m.located)}${m.pose_refined ? " · exact pose" : ""}`; st.className = "sure"; }
   $("reason").textContent = m?.reason ?? "";
 

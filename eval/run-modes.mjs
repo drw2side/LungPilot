@@ -79,7 +79,7 @@ try {
     let est = await step({ run, image: img, last_action: null, reset: true, seq: seq++, nodule });
     let moves = 0, refines = 0;
     while (seq < maxFrames && !done(est)) {
-      if (est.located && est.rough_pose && !est.pose_refined && est.pose_source === "localizer") {
+      if (est.located && est.rough_pose && !est.pose_refined && ["localizer", "tracked"].includes(est.pose_source)) {
         const pose = await page.evaluate((i, r) => window.refineRough(i, r), img, est.rough_pose);
         if (pose) {
           refines++;

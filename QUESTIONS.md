@@ -210,6 +210,7 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 - [ ] **Which language do we present in, Turkish or English?** (For everyone: Kayra, Ayşegül, Esra.)
   Egemen's two parts are now also written in Turkish, in `docs/PITCH_EGEMEN.md` on `feat/simulator`.
   The rest of `docs/DEMO_SCRIPT.md` is in English. We should all use the same one. (Egemen, 2026-12-20)
+  - Ayşegül: English. My two parts are already written in English, in `docs/RESULTS_LOCALIZATION.md`.
 - [ ] **Can you put the two look-alike pictures on the Problem slide (0:30)?** They are
   `docs/images/lookalike_lingula.jpg` (left lung) and `docs/images/lookalike_rml.jpg` (right lung), both
   on `main`. Egemen asks the audience which is which, so please leave the labels off.
