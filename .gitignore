@@ -36,3 +36,7 @@ outputs/
 .DS_Store
 .vscode/
 .idea/
+
+# Local outputs
+recordings/
+logs/

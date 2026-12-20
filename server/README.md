@@ -1,12 +1,24 @@
 # Server (owner: Kayra)
 
 FastAPI server that serves the page in `app/` and runs the loop over one WebSocket at `/ws`:
-page sends a frame -> localizer -> guide -> page shows the estimate. The message format is documented in `protocol.py`.
+page sends a frame -> localizer -> guide -> page shows the estimate. Every message is documented in `protocol.py`.
 
-Right now `mock.py` supplies a fake localizer and guide. To plug in the real ones, give them the same methods:
+| File | What it does |
+| --- | --- |
+| `main.py` | Routes: `/` (page), `/graph` (airway graph), `/ws` (the loop) |
+| `session.py` | Per-page state: visits, target, fallback switch, Lose tracking / Reveal |
+| `mock.py` | Fake localizer and guide (placeholders for `localization/` and `guidance/`) |
+| `graph.py` | Reads `sim/airway_graph.json`: nearest branch, shortest route, nearest unvisited |
+| `recorder.py` | Saves frames to `recordings/<time>/` as JPEGs plus `log.jsonl` |
+| `replay.py` | Runs a recording back through the localizer offline |
+| `trials.py` | One record per Lose tracking -> Reveal cycle in `logs/trials.jsonl` |
+
+## Plugging in the real modules
+
+Swap the two lines marked in `session.py` (and the one in `replay.py`). Keep the same methods:
 
 - Localizer: `observe(obs: Observation) -> Estimate` and `reset()`. It gets the image and last action only, never the true pose.
-- Guide: `next_step(est: Estimate) -> str | None`. Return `None` to hold guidance when unsure.
+- Guide: `plan(graph, branch, pose, visited, target) -> Guidance` with a route and one `Step`. The server already holds guidance while the localizer is uncertain.
 
 ## Run
 
@@ -16,4 +28,12 @@ python3 -m venv .venv
 .venv/bin/python -m uvicorn server.main:app --reload --port 8000
 ```
 
-Open http://localhost:8000. Arrow keys turn 15°, W and S advance and retreat.
+Open http://localhost:8000.
+
+## Record and replay
+
+Tick "Record frames" on the page, drive around, untick. Then:
+
+```bash
+.venv/bin/python -m server.replay recordings/<folder>
+```

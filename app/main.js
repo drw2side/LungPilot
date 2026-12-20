@@ -1,108 +1,158 @@
-// LungPilot page: placeholder scope view + WebSocket loop to the server.
-// The scene here is a stand-in tube; Egemen's BronchSim view replaces buildPlaceholderAirway().
-import * as THREE from "three";
+// LungPilot page: wires the scope view, the map and the server over one WebSocket.
+// Message format: see server/protocol.py.
+import { createScope } from "./scope.js";
+import { createMap } from "./map.js";
 
-const SEND_HZ = 4;           // frames sent to the server per second
-const TURN = Math.PI / 12;   // 15° per key press
-const STEP = 0.5;            // advance per key press (scene units)
+const SEND_HZ = 4;
+const $ = (id) => document.getElementById(id);
+const graph = await (await fetch("/graph")).json();
 
-// ---------- scene ----------
-const canvas = document.getElementById("scope");
-const renderer = new THREE.WebGLRenderer({ canvas, preserveDrawingBuffer: true, antialias: true });
-renderer.setSize(640, 640, false);
-const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0x200808, 1, 30);
-scene.background = new THREE.Color(0x100404);
-const camera = new THREE.PerspectiveCamera(80, 1, 0.05, 100);
-const light = new THREE.PointLight(0xffe0d0, 40, 20);
-camera.add(light);
-scene.add(camera);
-scene.add(new THREE.AmbientLight(0x402020));
+const state = {
+  est: null,            // latest estimate message
+  visited: new Set(),
+  target: null,
+  lost: false,
+  fallback: false,
+  revealed: null,       // last reveal message, until the next Lose tracking
+  finding: false,
+};
 
-function buildPlaceholderAirway() {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xc8706a, roughness: 0.7, side: THREE.BackSide });
-  const tube = (pts, r) => {
-    const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
-    scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 64, r, 24, false), mat));
-  };
-  tube([[0, 0, 5], [0, 0, -10], [0, 0, -18]], 1.4);          // trachea
-  tube([[0, 0, -17], [2, -0.5, -24], [4, -1, -32]], 1.0);    // right main
-  tube([[0, 0, -17], [-2.5, -0.3, -25], [-5, -0.5, -33]], 0.9); // left main
-}
-buildPlaceholderAirway();
-camera.position.set(0, 0, 3);
-
-// ---------- controls ----------
-let lastAction = null;
-window.addEventListener("keydown", (e) => {
-  const actions = {
-    ArrowLeft: ["turn_left_15", () => camera.rotateY(TURN)],
-    ArrowRight: ["turn_right_15", () => camera.rotateY(-TURN)],
-    ArrowUp: ["turn_up_15", () => camera.rotateX(TURN)],
-    ArrowDown: ["turn_down_15", () => camera.rotateX(-TURN)],
-    KeyW: ["advance_5", () => camera.translateZ(-STEP)],
-    KeyS: ["retreat_5", () => camera.translateZ(STEP)],
-  };
-  const a = actions[e.code];
-  if (!a) return;
-  e.preventDefault();
-  a[1]();
-  lastAction = a[0];
-  document.getElementById("action").textContent = lastAction;
+const scope = createScope($("scope"), graph);
+const map = createMap($("map"), graph, (branch) => {
+  state.target = state.target === branch ? null : branch;
+  send({ type: "set_target", branch: state.target });
+  redraw();
 });
 
-function loop() { renderer.render(scene, camera); requestAnimationFrame(loop); }
-loop();
-
-// ---------- server link ----------
-const conn = document.getElementById("conn");
+// ---------- socket ----------
 let socket, seq = 0;
+const waiting = new Map(); // seq -> resolve, for Find me steps
+function send(msg) { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg)); }
 
 function connect() {
   socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-  socket.onopen = () => { conn.textContent = "Connected to server"; conn.className = "conn ok"; };
-  socket.onclose = () => { conn.textContent = "Disconnected, retrying…"; conn.className = "conn"; setTimeout(connect, 1000); };
+  socket.onopen = () => {
+    $("conn").textContent = "Connected to server"; $("conn").className = "conn ok";
+    send({ type: "set_fallback", on: state.fallback });
+    send({ type: "set_target", branch: state.target });
+  };
+  socket.onclose = () => { $("conn").textContent = "Disconnected, retrying…"; $("conn").className = "conn"; setTimeout(connect, 1000); };
   socket.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
-    if (msg.type === "estimate") showEstimate(msg);
+    if (msg.type === "estimate") {
+      state.est = msg;
+      state.visited = new Set(msg.visited);
+      if (!msg.uncertain && msg.located) state.lost = false;
+      waiting.get(msg.seq)?.(msg); waiting.delete(msg.seq);
+      redraw();
+    } else if (msg.type === "reveal") {
+      state.revealed = msg; redraw();
+    } else if (msg.type === "record_ok") {
+      $("recInfo").textContent = msg.on ? `Saving to ${msg.dir}` : "";
+    }
   };
 }
 connect();
 
-function truePose() {
-  const d = new THREE.Vector3(); camera.getWorldDirection(d);
-  return { position: camera.position.toArray(), direction: d.toArray() };
+function sendFrame(action = null) {
+  scope.render();
+  const s = seq++;
+  send({ type: "frame", seq: s, image: $("scope").toDataURL("image/jpeg", 0.8),
+         last_action: action, true_pose: scope.truePose() }); // true_pose: evaluator only
+  return new Promise((resolve) => { waiting.set(s, resolve); setTimeout(() => resolve(null), 3000); });
 }
+setInterval(() => { if (!state.finding) sendFrame(null); }, 1000 / SEND_HZ);
 
-setInterval(() => {
-  if (!socket || socket.readyState !== WebSocket.OPEN) return;
-  socket.send(JSON.stringify({
-    type: "frame",
-    seq: seq++,
-    image: canvas.toDataURL("image/jpeg", 0.8),
-    last_action: lastAction,
-    true_pose: truePose(),   // evaluator only, the server never gives it to the localizer
-  }));
-  lastAction = null;
-}, 1000 / SEND_HZ);
+// ---------- manual controls ----------
+const KEYS = { ArrowLeft: "turn_left_15", ArrowRight: "turn_right_15", ArrowUp: "turn_up_15",
+               ArrowDown: "turn_down_15", KeyW: "advance_5", KeyS: "retreat_5" };
+window.addEventListener("keydown", (e) => {
+  const a = KEYS[e.code];
+  if (!a || state.finding) return;
+  e.preventDefault();
+  scope.applyAction(a);
+  $("action").textContent = a;
+  sendFrame(a);
+});
 
-document.getElementById("reset").onclick = () => socket?.send(JSON.stringify({ type: "reset" }));
+// ---------- Lose tracking / Find me / Reveal ----------
+$("lose").onclick = () => {
+  scope.randomPlacement();
+  state.lost = true; state.revealed = null; state.est = null;
+  send({ type: "lost" });
+  $("action").textContent = "none";
+  redraw();
+};
+
+async function findMe(maxMoves) {
+  state.finding = true; redraw();
+  let msg = await sendFrame(null);
+  for (let i = 0; i < maxMoves && msg?.uncertain && msg.proposed_turn; i++) {
+    const a = `turn_${msg.proposed_turn}_15`;
+    scope.applyAction(a);
+    $("action").textContent = `${a} (Find me)`;
+    await new Promise(r => setTimeout(r, 600)); // let the viewer see the move
+    msg = await sendFrame(a);
+  }
+  state.finding = false; redraw();
+}
+$("find1").onclick = () => findMe(1);
+$("find3").onclick = () => findMe(3);
+$("reveal").onclick = () => send({ type: "reveal" });
+$("clearTarget").onclick = () => { state.target = null; send({ type: "set_target", branch: null }); redraw(); };
+$("fallback").onchange = (e) => { state.fallback = e.target.checked; send({ type: "set_fallback", on: state.fallback }); redraw(); };
+$("record").onchange = (e) => send({ type: "record", on: e.target.checked });
 
 // ---------- display ----------
-function showEstimate(msg) {
-  const list = document.getElementById("candidates");
+const ARROW_ROT = { up: 0, right: 90, down: 180, left: 270, back: 180 };
+
+function redraw() {
+  const m = state.est;
+  const list = $("candidates");
   list.innerHTML = "";
-  for (const c of msg.candidates) {
+  for (const c of m?.candidates ?? []) {
     const li = document.createElement("li");
-    li.innerHTML = `${c.branch} <span class="score">${c.score.toFixed(3)}</span>`;
+    li.innerHTML = `${c.branch} <span class="score">similarity ${c.score.toFixed(3)}</span>`;
     list.appendChild(li);
   }
-  const status = document.getElementById("status");
-  status.textContent = msg.uncertain
-    ? `Uncertain${msg.proposed_turn ? `, suggests looking ${msg.proposed_turn}` : ""}`
-    : "Confident";
-  status.className = msg.uncertain ? "uncertain" : "sure";
-  const g = document.getElementById("guidance");
-  g.hidden = !msg.guidance;
-  g.textContent = msg.guidance ?? "";
+  const st = $("status");
+  if (!m) { st.textContent = state.lost ? "Tracking lost. Press Find me." : "Waiting for frames…"; st.className = "lost"; }
+  else if (m.pose_source === "simulator") { st.textContent = `In ${m.located} (simulator pose)`; st.className = "sure"; }
+  else if (m.uncertain) { st.textContent = `Still uncertain${m.proposed_turn ? `, suggests looking ${m.proposed_turn}` : ""}`; st.className = "uncertain"; }
+  else { st.textContent = `Located: ${m.located}`; st.className = "sure"; }
+  $("reason").textContent = m?.reason ?? "";
+
+  // overlay: amber "look" arrow while uncertain, teal step arrow when guiding
+  const arrow = $("arrow"), g = $("guidance");
+  let dir = null, text = null, look = false;
+  if (m?.uncertain && m.proposed_turn) { dir = m.proposed_turn; text = `Look ${dir} to tell them apart`; look = true; }
+  else if (m?.step) { dir = m.step.turn ?? "up"; text = m.step.text; }
+  arrow.hidden = !dir;
+  if (dir) arrow.style.transform = `translate(-50%,-50%) rotate(${ARROW_ROT[dir]}deg)`;
+  arrow.classList.toggle("look", look);
+  g.hidden = !text; g.textContent = text ?? ""; g.classList.toggle("look", look);
+  $("lostBanner").hidden = !state.lost;
+
+  // reveal result
+  const r = state.revealed, box = $("revealBox");
+  box.hidden = !r;
+  if (r) {
+    box.className = `reveal ${r.outcome}`;
+    const words = { correct: "Correct", wrong: "Wrong", unresolved: "Unresolved (still uncertain)" };
+    box.textContent = `${words[r.outcome]}. True branch: ${r.true_branch}. Estimate: ${r.estimate ?? "none"}. ` +
+      `Moves: ${r.moves}.` + (r.route.length > 1 ? ` Route to unvisited: ${r.route.join(" → ")}.` : "");
+  }
+
+  for (const id of ["find1", "find3", "lose", "reveal"]) $(id).disabled = state.finding;
+
+  const showTruth = state.fallback || !!r;
+  map.update({
+    visited: state.visited,
+    candidates: new Set(m?.uncertain ? m.candidates.map(c => c.branch) : []),
+    located: m?.located ?? null,
+    target: state.target,
+    route: r?.route?.length ? r.route : (m?.route ?? []),
+    truth: showTruth ? scope.truePose() : null,
+  });
 }
+redraw();
