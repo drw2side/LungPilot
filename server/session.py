@@ -14,6 +14,10 @@ from .recorder import Recorder
 from .trials import TrialLog
 
 CONFIRMED = {"confirmed", "jump_accepted"}
+LOOKS = {"turn_left_15": "turn_right_15", "turn_right_15": "turn_left_15",
+         "turn_up_15": "turn_down_15", "turn_down_15": "turn_up_15"}
+MAX_LOOKS = 3          # unanswered looks in a row before we stop suggesting more
+WALL_SCORE = 0.80      # best match under Ayşegül's min_score: probably facing a wall
 
 
 def decode_image(image: str) -> bytes:
@@ -39,12 +43,16 @@ class Session:
         # frame and our rough pose only. Valid until the camera moves again.
         self.refined: Optional[dict] = None
         self.last_move_seq = -1
+        # Looks taken since the position was last confirmed, so we can say "turn back" and undo them
+        # instead of suggesting looks forever (Egemen's report: it can end up facing a wall).
+        self.looks: list[str] = []
 
     # ---- control messages ----
     def lost(self) -> dict:
         self.localizer.reset()
         self.coverage.reset_tracking()  # keeps visit history, forgets position
         self.refined = None
+        self.looks = []
         self.last_est = Estimate()
         self.trials.start("simulator" if self.fallback else "localizer")
         self.pending_event = "lost"
@@ -101,6 +109,14 @@ class Session:
 
         if obs.last_action:
             self.refined, self.last_move_seq = None, obs.seq
+            a = obs.last_action
+            if a in LOOKS:
+                if self.looks and LOOKS[self.looks[-1]] == a:
+                    self.looks.pop()          # undid the last look
+                else:
+                    self.looks.append(a)
+            else:
+                self.looks = []               # advance / retreat starts a fresh view
         est = self.localizer.observe(obs)          # image + action only
         self.last_est = est
         true_branch = self._true_branch(true_pose)
@@ -117,6 +133,11 @@ class Session:
         located = self.coverage.anchor if ev["kind"] in CONFIRMED else None
         if located is None:
             self.refined = None
+        else:
+            self.looks = []
+        stuck = (source == "localizer" and uncertain and self.looks
+                 and (len(self.looks) >= MAX_LOOKS or (top is not None and top.score < WALL_SCORE)))
+        undo_turn = LOOKS[self.looks[-1]].split("_")[1] if stuck else None
         refined = source == "localizer" and located is not None and self.refined is not None
         if refined:
             pose = self.refined  # only steers guidance; the branch still comes from the localizer
@@ -133,8 +154,11 @@ class Session:
             "type": "estimate", "seq": obs.seq,
             "candidates": [asdict(c) for c in est.candidates],
             "uncertain": uncertain,
-            "proposed_turn": est.proposed_turn if source == "localizer" else None,
-            "reason": est.reason if source == "localizer" else None,
+            "proposed_turn": est.proposed_turn if source == "localizer" and not stuck else None,
+            "reason": (f"Facing a wall or out of useful looks after {len(self.looks)} look(s). "
+                       f"Turn back: look {undo_turn} to undo the last look.") if stuck
+                      else (est.reason if source == "localizer" else None),
+            "stuck": bool(stuck), "undo_turn": undo_turn,
             "located": located, "pose_source": source, "coverage_event": ev["kind"],
             "rough_pose": est.pose if source == "localizer" and located else None,
             "pose_refined": refined,
