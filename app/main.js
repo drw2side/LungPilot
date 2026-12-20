@@ -49,6 +49,7 @@ function connect() {
       state.visited = new Set(msg.visited);
       if (!msg.uncertain && msg.located) state.lost = false;
       waiting.get(msg.seq)?.(msg); waiting.delete(msg.seq);
+      maybeRefine(msg);
       redraw();
     } else if (msg.type === "reveal") {
       state.revealed = msg; redraw();
@@ -59,13 +60,33 @@ function connect() {
 }
 connect();
 
+const sentFrames = new Map(); // seq -> image, kept briefly for refinement
+let refining = false;
+
 function sendFrame(action = null) {
   const s = seq++;
-  send({ type: "frame", seq: s, image: scope.frame(),
+  const image = scope.frame();
+  sentFrames.set(s, image);
+  if (sentFrames.size > 20) sentFrames.delete(sentFrames.keys().next().value);
+  send({ type: "frame", seq: s, image,
          last_action: action, true_pose: scope.truePose() }); // true_pose: evaluator only
   return new Promise((resolve) => { waiting.set(s, resolve); setTimeout(() => resolve(null), 3000); });
 }
 setInterval(() => { if (!state.finding) sendFrame(null); }, 1000 / SEND_HZ);
+
+// Exact pose (Egemen's render-and-compare) once the branch is confirmed, for precise guidance steps.
+// Uses only the frame and the localizer's rough pose. The server drops it as soon as the camera moves.
+async function maybeRefine(msg) {
+  if (refining || msg.pose_refined || !msg.located || !msg.rough_pose || msg.pose_source !== "localizer") return;
+  const image = sentFrames.get(msg.seq);
+  if (!image) return;
+  refining = true;
+  try {
+    const r = await scope.refine(image, msg.rough_pose);
+    if (r) send({ type: "refined_pose", seq: msg.seq, pose: { position: r.position, direction: r.direction, up: r.up } });
+  } catch (e) { console.warn("refine failed", e); }
+  finally { refining = false; }
+}
 
 // ---------- manual controls ----------
 const KEYS = { ArrowLeft: "turn_left_15", ArrowRight: "turn_right_15", ArrowUp: "turn_up_15",
@@ -131,7 +152,7 @@ function redraw() {
   if (!m) { st.textContent = state.lost ? "Tracking lost. Press Find me." : "Waiting for frames…"; st.className = "lost"; }
   else if (m.pose_source === "simulator") { st.textContent = `In ${code(m.located)} (simulator pose)`; st.className = "sure"; }
   else if (m.uncertain) { st.textContent = `Still uncertain${m.proposed_turn ? `, suggests looking ${m.proposed_turn}` : ""}`; st.className = "uncertain"; }
-  else { st.textContent = `Located: ${code(m.located)}`; st.className = "sure"; }
+  else { st.textContent = `Located: ${code(m.located)}${m.pose_refined ? " · exact pose" : ""}`; st.className = "sure"; }
   $("reason").textContent = m?.reason ?? "";
 
   // overlay: amber "look" arrow while uncertain, teal step arrow when guiding

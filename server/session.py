@@ -35,11 +35,16 @@ class Session:
         self.last_est = Estimate()
         self.last_true_pose: Optional[dict] = None
         self.pending_event: Optional[str] = None
+        # Exact pose from Egemen's render-and-compare (sim/src/refine.js), run in the page from the
+        # frame and our rough pose only. Valid until the camera moves again.
+        self.refined: Optional[dict] = None
+        self.last_move_seq = -1
 
     # ---- control messages ----
     def lost(self) -> dict:
         self.localizer.reset()
         self.coverage.reset_tracking()  # keeps visit history, forgets position
+        self.refined = None
         self.last_est = Estimate()
         self.trials.start("simulator" if self.fallback else "localizer")
         self.pending_event = "lost"
@@ -64,7 +69,12 @@ class Session:
         self.recorder.stop()
         return {"type": "record_ok", "on": False}
 
+    def set_refined(self, seq: int, pose: dict) -> None:
+        if seq >= self.last_move_seq and all(pose.get(k) for k in ("position", "direction", "up")):
+            self.refined = {k: pose[k] for k in ("position", "direction", "up")}
+
     def reset(self) -> None:
+        self.refined = None
         self.localizer.reset()
         self.coverage = esra_cov.Coverage(self.graph.routing)
         self.target = None
@@ -89,6 +99,8 @@ class Session:
         self.recorder.write(obs, true_pose, self.pending_event)
         self.pending_event = None
 
+        if obs.last_action:
+            self.refined, self.last_move_seq = None, obs.seq
         est = self.localizer.observe(obs)          # image + action only
         self.last_est = est
         true_branch = self._true_branch(true_pose)
@@ -103,6 +115,11 @@ class Session:
                                                           top.score if top else None, est.uncertain))
             pose, source, uncertain = est.pose, "localizer", est.uncertain
         located = self.coverage.anchor if ev["kind"] in CONFIRMED else None
+        if located is None:
+            self.refined = None
+        refined = source == "localizer" and located is not None and self.refined is not None
+        if refined:
+            pose = self.refined  # only steers guidance; the branch still comes from the localizer
 
         self.trials.frame(obs.seq, obs.last_action, top.branch if top else None, est.uncertain,
                           true_branch, true_pose)
@@ -119,6 +136,8 @@ class Session:
             "proposed_turn": est.proposed_turn if source == "localizer" else None,
             "reason": est.reason if source == "localizer" else None,
             "located": located, "pose_source": source, "coverage_event": ev["kind"],
+            "rough_pose": est.pose if source == "localizer" and located else None,
+            "pose_refined": refined,
             "route": route, "target": self.target,
             "step": asdict(step) if step else None,
             "guidance": step.text if step else None,

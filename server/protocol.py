@@ -5,6 +5,9 @@ Page -> server
    "true_pose": {"position": [x,y,z], "direction": [..], "up": [..]}}   # evaluator ONLY
   {"type": "lost"}                  # Lose tracking: clear estimate and movement history, start a trial
   {"type": "reveal"}                # compare estimate with the true branch, end the trial
+  {"type": "refined_pose", "seq": 12, "pose": {"position", "direction", "up"}}
+                                    # exact pose from sim/src/refine.js, computed in the page from the
+                                    # frame of `seq` and rough_pose only; used for guidance until the next move
   {"type": "set_target", "branch": "RUL" | null}
   {"type": "set_fallback", "on": true}   # use simulator pose instead of the localizer
   {"type": "record", "on": true}         # start / stop saving frames to recordings/
@@ -16,6 +19,8 @@ Server -> page
    "uncertain": true, "proposed_turn": "right" | null, "reason": "..." | null,
    "located": "RMB" | null,                 # branch the system believes it is in (null when unsure)
    "pose_source": "localizer" | "simulator",
+   "rough_pose": {"position", "direction", "up"} | null,   # best album view, sent for refinement
+   "pose_refined": false,                    # guidance used the refined pose
    "route": ["RMB", "RUL"], "target": "RUL" | null,
    "step": {"turn": "right" | "left" | "up" | "down" | "back" | null, "angle": 30, "advance_mm": 5, "text": "..."} | null,
    "guidance": "bend right 30°, then advance 5 mm" | null,

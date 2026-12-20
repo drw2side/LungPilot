@@ -87,6 +87,8 @@ async def ws(socket: WebSocket) -> None:
                 await socket.send_json(s.lost())
             elif kind == "reveal":
                 await socket.send_json(s.reveal())
+            elif kind == "refined_pose":
+                s.set_refined(int(msg.get("seq", -1)), msg.get("pose") or {})
             elif kind == "set_target":
                 s.set_target(msg.get("branch"))
             elif kind == "set_fallback":
