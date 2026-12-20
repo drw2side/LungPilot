@@ -149,7 +149,13 @@ function showNav(on) {
   $("stepNav").className = on ? "active" : "";
 }
 $("backToCt").onclick = () => showNav(false);
-await createCtSetup({ graph, nodules, onDone: () => showNav(true) });
+await createCtSetup({ graph, nodules, onDone: (noduleId) => {
+  // a finding picked on the CT step opens CT target mode for it; otherwise Explore all
+  document.querySelector(`input[name="mode"][value="${noduleId ? "ct" : "explore"}"]`).checked = true;
+  if (noduleId) $("nodule").value = noduleId;
+  showNav(true);
+  setMode();
+} });
 renderRealSetup($("realInline"));
 renderRealSetup($("realModal"));
 $("realBtn").onclick = () => $("realDialog").showModal();

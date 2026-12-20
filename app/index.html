@@ -40,15 +40,18 @@
       <span class="drop-sub">DICOM folder as .zip, .dcm, .nii or .nii.gz</span>
     </label>
     <div class="or"><span>or</span></div>
-    <button id="demoCt" class="primary wide">Use the demo CT</button>
-    <p class="note">Proof of concept: whichever CT you choose, the demo builds the bundled <a href="https://github.com/andreajonas/bronchsimulator" target="_blank" rel="noopener">BronchSim</a> CT-derived airway. Your file stays in this browser and is not uploaded.</p>
+    <button id="demoCt" class="primary wide">Use the sample CT</button>
+    <p class="note">The sample is a synthetic chest CT made from the bundled <a href="https://github.com/andreajonas/bronchsimulator" target="_blank" rel="noopener">BronchSim</a> airway, with 3 synthetic nodules (<a href="/demo/lungpilot_synthetic_chest_ct.nii.gz" download>download it, 1.9 MB</a>).
+    Proof of concept: NIfTI slices are really read and shown, but whichever CT you choose, the airway map and targets are the bundled ones. Your file stays in this browser and is not uploaded.</p>
 
     <div id="pipeline" class="pipeline" hidden>
       <p id="ctName" class="ctname"></p>
       <ol id="stages" class="stages"></ol>
       <div id="buildDone" class="build-done" hidden>
         <p id="buildSummary"></p>
-        <button id="startNav" class="primary wide">Start navigation →</button>
+        <h3 class="findings-title">Findings from CT</h3>
+        <ul id="findings" class="findings"></ul>
+        <button id="startNav" class="wide">Explore all airways instead →</button>
       </div>
     </div>
   </div>
