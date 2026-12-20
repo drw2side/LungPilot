@@ -233,11 +233,15 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
      is 0.00 and 0.1 mm. `run-modes.mjs` gave the same outcomes before and after (6 CT runs, 1 explore run).
   3. The page now checks for a newer graph file, so an old cached copy cannot leave the scope black.
   No new album or index needed. (Egemen, 2026-12-20)
-- [ ] **"Biopsy position reached" can appear too early.** In `run-modes.mjs` (seed 2), 2 of 6 CT runs were really
+- [x] **"Biopsy position reached" can appear too early.** In `run-modes.mjs` (seed 2), 2 of 6 CT runs were really
   more than 10 mm away: `rll_superior` from `start_011` claimed 5.3 mm, true 14.5, and `rul_apical` from
   `start_000` claimed 9.9, true 11.4. Same before and after our change. Suggestion (not tested): say "reached"
   only while `pose_refined` is true. Could the text also say "simulated target reached"? "Biopsy" can sound like
   a medical claim. (Egemen, 2026-12-20)
+  - Egemen: Your fix works, thank you. On `11460b5` with `full_v2`, `run-modes.mjs` seed 2: 4 of 5 CT runs said
+    "reached", all really 5.9 to 7.6 mm away. `rll_superior` from `start_011` now stops at the 160-frame limit,
+    13 mm away, instead of claiming it early. The sixth run did not finish, because headless Chrome closed on my Mac. For the
+    live demo, `rul_apical` was the quickest (36 and 42 frames). (Egemen, 2026-12-20)
 - The 60-step check you asked for, on `940ee67` and again with our fixes: the look/undo loop is gone. Thank you!
   (Egemen, 2026-12-20)
 - [ ] **Results slide: new numbers on chosen against random looks.** The final run (seed 1) stays the
