@@ -39,6 +39,46 @@ The full album has 9,150 pictures: every 2 mm, looks of 0, 15 and 30 degrees in 
 
 **Do not change the light, wall color, field of view or capture size without rendering the album again.** The live view has to match it.
 
+## Results with the full album (validation starts, seed 2)
+
+Kayra's harness, 110 hidden starts, up to 3 looks. Seed 1 was not used, it stays for the final run.
+
+| Away from splits, chosen looks | Correct | Confidently wrong | Unresolved |
+| --- | --- | --- | --- |
+| `album_v0`, `min_margin` 0.03 | 55 / 77 | 0 | 22 |
+| `full_v1`, `min_margin` 0.03 | 61 / 77 | 0 | 16 |
+| **`full_v1`, `min_margin` 0.02** | **74 / 77** | **0** | **3** |
+
+Near a split, same order: 16, 15 and 22 of 33 correct, with 6, 0 and 0 confidently wrong.
+At 0.02, random looks get 75 / 77 and 19 / 33, so chosen looks are still not clearly better than random.
+
+## Exact position (render-and-compare)
+
+`src/refine.js` starts from a rough pose, renders small variations and moves toward the best match with the live picture.
+
+```js
+import { createRefiner } from "/sim/src/refine.js";
+const refine = await createRefiner();
+const r = await refine(sim.capture(), { position, quaternion });   // rough pose, for example the best album view
+// r.position, r.direction, r.up, r.quaternion, r.error
+```
+
+On 110 validation starts, refining the three best branches and keeping the lowest `error`:
+
+| | Album match only | Refined |
+| --- | --- | --- |
+| Typical position error | 1.47 mm | 0.06 mm |
+| 9 in 10 are under | 3.58 mm | 0.12 mm |
+| Right branch, read from the position | 101 / 110 | 108 / 110 |
+
+- About 65 ms per candidate in headless Chrome on an M2.
+- Trust it when `error` is at most 0.006: that kept 107 of 110, all within 1 mm. This limit was chosen on the same starts, so check it on others.
+- Read the branch from the refined position. The pose can cross a split while refining.
+- **Say this in the demo:** the live view and the comparison renders come from the same simulator, so they can match almost perfectly. Real camera video would not.
+- It only gets the picture and a rough guess, never `truePose()`.
+
+Repeat it: `.venv/bin/python sim/scripts/make-refine-input.py 110`, then `cd sim && node scripts/check-refine.mjs data/refine_input.jsonl`.
+
 ## Airway graph (Esra, Kayra)
 
 `airway_graph_mm.json`, rebuilt with `npm run graph`. The agreed graph file is Esra's `guidance/airway_graph.json`. This one has the same branches and ids with finer detail. Units are the model's own, which fit adult airway sizes in mm. Do not apply BronchSim's 1.2x display scale.

@@ -23,14 +23,15 @@ function parseGlb(buf) {
   return g;
 }
 
-export async function createAirwaySim(canvas, { size = 896 } = {}) {
-  const at = (path) => new URL(path, import.meta.url);
-  const get = async (path) => { const r = await fetch(at(path)); if (!r.ok) throw new Error(`Could not load ${path}: ${r.status}`); return r; };
-  const [graph, glb] = await Promise.all([
-    get("../airway_graph_mm.json").then((r) => r.json()),
-    get("../assets/airway.glb").then((r) => r.arrayBuffer()),
-  ]);
+const load = async (path) => { const r = await fetch(new URL(path, import.meta.url)); if (!r.ok) throw new Error(`Could not load ${path}: ${r.status}`); return r; };
+let assets;
+/** The airway graph and mesh, downloaded once. */
+export const loadAirway = () => assets ??= Promise.all([
+  load("../airway_graph_mm.json").then((r) => r.json()), load("../assets/airway.glb").then((r) => r.arrayBuffer()),
+]).then(([graph, glb]) => ({ graph, geometry: parseGlb(glb) }));
 
+/** One scope view. Everything that affects how a picture looks is set here, so all renders match. */
+export function createScopeView(canvas, size, geometry) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   renderer.setSize(size, size, false);
@@ -42,7 +43,13 @@ export async function createAirwaySim(canvas, { size = 896 } = {}) {
   lamp.position.set(0.4, 0.4, 0);
   camera.add(lamp);
   scene.add(camera, new THREE.AmbientLight(0xffc8bc, 0.12));
-  scene.add(new THREE.Mesh(parseGlb(glb), new THREE.MeshStandardMaterial({ color: 0xd98078, roughness: 0.5, side: THREE.DoubleSide })));
+  scene.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0xd98078, roughness: 0.5, side: THREE.DoubleSide })));
+  return { renderer, scene, camera };
+}
+
+export async function createAirwaySim(canvas, { size = 896 } = {}) {
+  const { graph, geometry } = await loadAirway();
+  const { renderer, scene, camera } = createScopeView(canvas, size, geometry);
 
   const points = graph.branches.flatMap((b) => b.centerline.slice(b.parent ? 0 : TOP_MARGIN_MM).map((c) => ({ ...c, b, v: new THREE.Vector3(...c.p) })));
   const pose = { p: new THREE.Vector3(), q: new THREE.Quaternion() };   // the true pose
