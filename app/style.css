@@ -219,3 +219,6 @@ button.ct-btn:hover:not(:disabled) { background:#ff8179; }
 .map .here-tag.approx { background:#f5e6a8; }
 .follow { display:flex; align-items:center; gap:6px; margin:0; font-size:13px; color:var(--muted); }
 .c-here { color:#ffd23f; }
+
+.retract { width:100%; margin-top:6px; font-size:13px; padding:7px 8px; touch-action:none; user-select:none; }
+.retract.on { background:#3a3020; border-color:var(--amber); color:var(--amber); }

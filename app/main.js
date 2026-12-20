@@ -125,6 +125,32 @@ window.addEventListener("keydown", (e) => {
 });
 for (const b of document.querySelectorAll("[data-act]")) b.onclick = () => doAction(b.dataset.act);
 
+// Retract: hold R (or the Retract button) to pull the scope back slowly, like withdrawing a real scope.
+// It is a run of ordinary 5 mm retreat moves, so the server's move tracking stays exact; the tip is kept
+// inside the airway by the simulator. It stops when released or when the scope cannot go back further.
+let retractTimer = null;
+function startRetract() {
+  if (retractTimer || !state.started || state.finding) return;
+  $("retract").classList.add("on");
+  let last = scope.truePose().position, still = 0;   // local stop check only; never sent to the localizer
+  const step = () => {
+    if (!state.started || state.finding) return stopRetract();
+    doAction("retreat_5");
+    const p = scope.truePose().position;
+    still = Math.hypot(p[0] - last[0], p[1] - last[1], p[2] - last[2]) < 0.5 ? still + 1 : 0;
+    last = p;
+    if (still >= 2) stopRetract();
+  };
+  step();
+  retractTimer = setInterval(step, 450);
+}
+function stopRetract() { clearInterval(retractTimer); retractTimer = null; $("retract").classList.remove("on"); }
+window.addEventListener("keydown", (e) => { if (e.code === "KeyR" && !e.repeat && !e.metaKey && !e.ctrlKey && !e.target.closest?.("select, input")) { e.preventDefault(); startRetract(); } });
+window.addEventListener("keyup", (e) => { if (e.code === "KeyR") stopRetract(); });
+addEventListener("blur", stopRetract);
+$("retract").addEventListener("pointerdown", (e) => { e.preventDefault(); startRetract(); });
+for (const ev of ["pointerup", "pointerleave", "pointercancel"]) $("retract").addEventListener(ev, stopRetract);
+
 // ---------- Lose tracking / Find me / Reveal ----------
 $("lose").onclick = () => {
   scope.randomPlacement();
