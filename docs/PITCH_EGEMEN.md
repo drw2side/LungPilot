@@ -28,7 +28,7 @@ Cevap: soldaki görüntü sol akciğer (lingula), sağdaki görüntü sağ akci�
 - **Yapay zeka nerede olduğunu zaten biliyor mu?** Hayır. Sadece görüntüyü ve son hareketi alıyor. Gerçek konumu puanlama için ve yedek modda kullanıyoruz.
 - **Yerini nasıl buluyor?** Önceden akciğerin içinden 9.150 etiketli görüntü aldık. Canlı görüntüyü bunlarla karşılaştırıyor.
 - **Model eğittiniz mi?** Hayır. Hazır bir model olan DINOv2'yi sadece görüntüleri karşılaştırmak için kullanıyoruz.
-- **Nereye bakacağını seçmesi işe yarıyor mu?** Etrafa bakmak işe yarıyor. Ama yönü yapay zekanın seçmesi, rastgele bakmaktan henüz belirgin şekilde iyi değil.
+- **Nereye bakacağını seçmesi işe yarıyor mu?** Son testte fark yok: rastgele de seçerek de 110'da 103 doğru. Sonradan yaptığımız daha büyük denemede bakmanın gerektiği 158 başlangıçta rastgele 87, seçerek 107 doğru. Ama ayrımların yakınında emin olup yanılması da arttı (3'e karşı 7). İki sonucu da söyle.
 - **Neden bu kadar isabetli?** Karşılaştırdığımız görüntüler de canlı görüntü de aynı simülatörden geliyor. Gerçek videoda çok daha zor olur.
 - **Kaç dal var?** 11. Daha küçükleri görünüyor ama içlerine girilemiyor.
 - **Doktorlar bunu kullanabilir mi?** Hayır. Bu bir eğitim ve araştırma simülasyonu, klinik bir araç değil.

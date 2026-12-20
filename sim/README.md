@@ -52,6 +52,12 @@ Kayra's harness, 110 hidden starts, up to 3 looks. Seed 1 was not used, it stays
 Near a split, same order: 16, 15 and 22 of 33 correct, with 6, 0 and 0 confidently wrong.
 At 0.02, random looks get 75 / 77 and 19 / 33, so chosen looks are still not clearly better than random.
 
+## Staying inside the airway
+
+The tip is kept inside a chain of balls along the centerlines. Each ball is limited by `wall`, the distance to the
+mesh measured by `npm run graph`. The drawn view follows the same rule while it catches up with the true position.
+Check it after any change to movement: `node scripts/check-walls.mjs 100 1` (drives, seed). Both counts must be 0.
+
 ## Exact position (render-and-compare)
 
 `src/refine.js` starts from a rough pose, renders small variations and moves toward the best match with the live picture.
