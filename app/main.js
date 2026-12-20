@@ -3,6 +3,8 @@
 import { createScope } from "./scope.js";
 import { createMap } from "./map.js";
 import { createMinimap } from "./minimap.js";
+import { createCtSetup } from "./ct-setup.js";
+import { renderRealSetup } from "./real-setup.js";
 
 const SEND_HZ = 4;
 const $ = (id) => document.getElementById(id);
@@ -21,6 +23,7 @@ const state = {
   revealed: null,       // last reveal message, until the next Lose tracking
   finding: false,
   nodule: null,         // CT target mode: id of the picked nodule; null = explore all
+  started: false,       // false while on the Load CT / airway map steps: no frames are sent
 };
 const noduleById = Object.fromEntries(nodules.map(n => [n.id, n]));
 
@@ -77,7 +80,7 @@ function sendFrame(action = null) {
          last_action: action, true_pose: scope.truePose() }); // true_pose: evaluator only
   return new Promise((resolve) => { waiting.set(s, resolve); setTimeout(() => resolve(null), 3000); });
 }
-setInterval(() => { if (!state.finding) sendFrame(null); }, 1000 / SEND_HZ);
+setInterval(() => { if (state.started && !state.finding) sendFrame(null); }, 1000 / SEND_HZ);
 
 // Exact pose (Egemen's render-and-compare) once the branch is confirmed, for precise guidance steps.
 // Uses only the frame and the localizer's rough pose. The server drops it as soon as the camera moves.
@@ -96,14 +99,19 @@ async function maybeRefine(msg) {
 // ---------- manual controls ----------
 const KEYS = { ArrowLeft: "turn_left_15", ArrowRight: "turn_right_15", ArrowUp: "turn_up_15",
                ArrowDown: "turn_down_15", KeyW: "advance_5", KeyS: "retreat_5" };
-window.addEventListener("keydown", (e) => {
-  const a = KEYS[e.code];
-  if (!a || state.finding) return;
-  e.preventDefault();
+function doAction(a) {
+  if (!state.started || state.finding) return;
   scope.applyAction(a);
   $("action").textContent = a;
   sendFrame(a);
+}
+window.addEventListener("keydown", (e) => {
+  const a = KEYS[e.code];
+  if (!a || e.target.closest?.("select, input[type=file]") || e.metaKey || e.ctrlKey) return;
+  e.preventDefault();
+  doAction(a);
 });
+for (const b of document.querySelectorAll("[data-act]")) b.onclick = () => doAction(b.dataset.act);
 
 // ---------- Lose tracking / Find me / Reveal ----------
 $("lose").onclick = () => {
@@ -131,6 +139,29 @@ $("find3").onclick = () => findMe(3);
 $("reveal").onclick = () => send({ type: "reveal" });
 $("clearTarget").onclick = () => { state.target = null; send({ type: "set_target", branch: null }); redraw(); };
 // ---------- mode: explore all / CT target ----------
+// ---------- steps: Load CT -> airway map -> navigate ----------
+function showNav(on) {
+  state.started = on;
+  $("setup").hidden = on; $("nav").hidden = !on;
+  $("backToCt").disabled = !on;
+  $("stepCt").className = on ? "done" : "active";
+  $("stepMap").className = on ? "done" : "";
+  $("stepNav").className = on ? "active" : "";
+}
+$("backToCt").onclick = () => showNav(false);
+await createCtSetup({ graph, nodules, onDone: () => showNav(true) });
+renderRealSetup($("realInline"));
+renderRealSetup($("realModal"));
+$("realBtn").onclick = () => $("realDialog").showModal();
+$("realClose").onclick = () => $("realDialog").close();
+
+// ---------- map view: 3D / schematic ----------
+for (const r of document.querySelectorAll('input[name="view"]')) r.onchange = () => {
+  const tree = document.querySelector('input[name="view"]:checked').value === "tree";
+  $("map").hidden = tree; $("minimap").toggleAttribute("hidden", !tree); // SVG has no .hidden property $("resetView").hidden = tree;
+};
+$("resetView").onclick = () => map.resetView();
+
 for (const n of nodules) $("nodule").add(new Option(`${n.label} (${code(n.exit.branch)})`, n.id));
 function setMode() {
   const ct = document.querySelector('input[name="mode"]:checked').value === "ct";
@@ -166,13 +197,13 @@ function redraw() {
     list.appendChild(li);
   }
   const st = $("status");
-  if (!m) { st.textContent = state.lost ? "Tracking lost. Press Find me." : "Waiting for frames…"; st.className = "lost"; }
-  else if (m.pose_source === "simulator") { st.textContent = `In ${code(m.located)} (simulator pose)`; st.className = "sure"; }
-  else if (m.stuck) { st.textContent = `Still uncertain, looks stopped helping: turn back ${m.undo_turn}`; st.className = "uncertain"; }
-  else if (m.looks_spent) { st.textContent = "Still uncertain: advance to get a new view"; st.className = "uncertain"; }
-  else if (m.uncertain) { st.textContent = `Still uncertain${m.proposed_turn ? `, suggests looking ${m.proposed_turn}` : ""}`; st.className = "uncertain"; }
-  else if (m.pose_source === "tracked") { st.textContent = `In ${code(m.located)} · tracked from ${m.tracked_moves} move(s)${m.pose_refined ? " · exact pose" : ""}`; st.className = "sure"; }
-  else { st.textContent = `Located: ${code(m.located)}${m.pose_refined ? " · exact pose" : ""}`; st.className = "sure"; }
+  if (!m) { st.textContent = state.lost ? "Tracking lost. Press Find me." : "Waiting for frames…"; st.className = "status lost"; }
+  else if (m.pose_source === "simulator") { st.textContent = `In ${code(m.located)} (simulator pose)`; st.className = "status sure"; }
+  else if (m.stuck) { st.textContent = `Still uncertain, looks stopped helping: turn back ${m.undo_turn}`; st.className = "status uncertain"; }
+  else if (m.looks_spent) { st.textContent = "Still uncertain: advance to get a new view"; st.className = "status uncertain"; }
+  else if (m.uncertain) { st.textContent = `Still uncertain${m.proposed_turn ? `, suggests looking ${m.proposed_turn}` : ""}`; st.className = "status uncertain"; }
+  else if (m.pose_source === "tracked") { st.textContent = `In ${code(m.located)} · tracked from ${m.tracked_moves} move(s)${m.pose_refined ? " · exact pose" : ""}`; st.className = "status sure"; }
+  else { st.textContent = `Located: ${code(m.located)}${m.pose_refined ? " · exact pose" : ""}`; st.className = "status sure"; }
   $("reason").textContent = m?.reason ?? "";
 
   // overlay: amber "look" arrow while uncertain, teal step arrow when guiding
@@ -224,12 +255,14 @@ function redraw() {
     nodule: state.nodule,
     route,
     truth: showTruth ? scope.truePose() : null,
+    here: m?.located && !m.uncertain ? (m.rough_pose?.position ?? null) : null,
   });
 }
 
 function drawModePanel(m, ap) {
   const ct = !!state.nodule;
-  $("ctBox").hidden = !ct; $("exploreBox").hidden = ct;
+  $("ctBox").hidden = !ct; $("exploreBox").hidden = ct; $("nodule").hidden = !ct;
+  $("modeTitle").textContent = ct ? "CT target" : "Explore all";
   if (ct) {
     const n = noduleById[state.nodule];
     $("ctInfo").textContent = `Synthetic nodule, centre ${n.exit.wall_mm} mm from the airway, ` +
