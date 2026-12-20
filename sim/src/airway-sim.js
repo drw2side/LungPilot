@@ -23,7 +23,8 @@ function parseGlb(buf) {
   return g;
 }
 
-const load = async (path) => { const r = await fetch(new URL(path, import.meta.url)); if (!r.ok) throw new Error(`Could not load ${path}: ${r.status}`); return r; };
+// "no-cache" still uses the saved copy, but asks first if it changed, so old data never meets new code.
+const load = async (path) => { const r = await fetch(new URL(path, import.meta.url), { cache: "no-cache" }); if (!r.ok) throw new Error(`Could not load ${path}: ${r.status}`); return r; };
 let assets;
 /** The airway graph and mesh, downloaded once. */
 export const loadAirway = () => assets ??= Promise.all([
@@ -56,9 +57,10 @@ export async function createAirwaySim(canvas, { size = 896 } = {}) {
   const placePose = (pt, yaw, pitch, backward) => { pose.p.copy(pt.v); pose.q.copy(orientation(pt, yaw, pitch, backward)); snap(); };
   const snap = () => { camera.position.copy(pose.p); camera.quaternion.copy(pose.q); };
 
-  // Every centerline point carries the radius of a ball that fits inside the airway.
-  // Staying inside one of those balls, minus the scope's size, keeps the tip off the walls.
-  const room = (pt) => pt.r - Math.min(1, pt.r * 0.4);
+  // Every centerline point carries a ball that fits inside the airway. Staying inside one of those balls,
+  // minus the scope's size, keeps the tip off the walls. `r` is too big in the upper trachea, so the
+  // distance to the wall measured on the mesh is the upper limit.
+  const room = (pt) => Math.min(pt.r - Math.min(1, pt.r * 0.4), (pt.wall ?? pt.r) - 0.4);
   function keepInside(p) {
     let best = null, gap = Infinity;
     for (const pt of points) { const g = pt.v.distanceTo(p) - room(pt); if (g < gap) { gap = g; best = pt; } }
@@ -125,10 +127,14 @@ export async function createAirwaySim(canvas, { size = 896 } = {}) {
       camera.position.copy(p); camera.quaternion.copy(q); renderer.render(scene, camera);
       return small.toDataURL("image/jpeg", quality);
     },
+    /** Where the drawn view is right now, for check-walls.mjs. */
+    viewPosition: () => camera.position.toArray(),
     /** Draws the screen view, easing toward the true pose. Call once per animation frame. */
     render(dt = 1 / 60) {
       const k = 1 - Math.exp(-14 * dt);
-      camera.position.lerp(pose.p, k); camera.quaternion.slerp(pose.q, k);
+      // Far behind (a hidden tab, or very fast moves): jump. Easing would cut straight through the walls.
+      if (camera.position.distanceTo(pose.p) > 2 * STEP_MM) snap();
+      else { camera.position.lerp(pose.p, k); camera.quaternion.slerp(pose.q, k); keepInside(camera.position); }
       renderer.render(scene, camera);
     },
   };
