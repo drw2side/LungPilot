@@ -8,9 +8,9 @@ is a tree, so there is exactly one route between any two branches.
 Standard library only. Run ``python airway_graph.py --help`` for the CLI.
 
 Units and axes are copied from the source file and not changed. Distances are
-reported in the source's units, which we ASSUME are millimetres (the file says
-``scale: 1`` and the BronchSim README describes a CT-derived mesh). Egemen
-needs to confirm this against the mesh.
+in millimetres and +x is the patient's left, +y the back, +z the head (confirmed
+by Egemen in QUESTIONS.md). BronchSim draws everything 1.2x larger on screen;
+do not apply that factor to these numbers.
 
 Source data: BronchSim by Andrea Jonas, Henry Guo and Chris Le Castillo,
 CC BY 4.0 (https://github.com/andreajonas/bronchsimulator).
@@ -234,8 +234,8 @@ class AirwayGraph:
 
         return {
             "format": FORMAT_NAME,
-            "units": "mm (assumed, unconfirmed)",
-            "axes": "as in BronchSim airway.data.js (not re-oriented)",
+            "units": "mm",
+            "axes": "+x patient left, +y back, +z head (BronchSim airway.data.js, not re-oriented)",
             "source": {
                 "file": "airway.data.js",
                 "project": "BronchSim",

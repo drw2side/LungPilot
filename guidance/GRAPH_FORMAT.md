@@ -30,17 +30,16 @@ branches: [{id, name, lobe, parent_node, child_node, parent_branch, children[],
 `length` is the centerline length. A route step has a direction: `down` means
 parent node to child node (toward the lungs), `up` is the reverse.
 
-## Assumptions to confirm (Egemen)
+## Confirmed by Egemen (see QUESTIONS.md)
 
-1. **Units are millimetres.** The source file only says `scale: 1`. Please check
-   against the mesh before anyone relies on "5 mm" step sizes.
-2. **Coordinates are copied unchanged** from `airway.data.js`. In it, z falls from
-   about 88 at the top of the trachea to the lung tips (z is up).
-   If the simulator re-centres or rotates the model, tell us the transform.
-3. **BronchSim ids stay** (`b0` to `b10`). A branch is the smallest unit the
-   localizer will name, so "which branch am I in" means one of these 11.
-4. The source file has a comment "RLL post/lat swapped". We keep the labels as
-   given and have not checked them.
+1. **Units are millimetres.** Do not apply BronchSim's 1.2x on-screen enlargement.
+2. **Coordinates are used as they are**, with no moving, rotating, mirroring or
+   scaling. +x is the patient's left, +y the back, +z the head.
+3. **The graph file and the ids `b0` to `b10` are agreed.** The localizer only
+   ever names one of these 11 branches, never a segment.
+
+Still open: the source file has a comment "RLL post/lat swapped". We keep the
+labels as given and have not checked them.
 
 ## What routing returns
 
