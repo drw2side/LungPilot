@@ -36,8 +36,13 @@ def make_localizer():
     return MockLocalizer(list(graph.branches))
 
 
-localizer = make_localizer()  # loaded once, shared (lungloc keeps no per-page memory)
+localizer = make_localizer()  # model and index loaded once; each Session gets its own memory
 LOCALIZER_NAME = "lungloc" if isinstance(localizer, LunglocLocalizer) else "mock"
+
+
+def new_localizer():
+    """A localizer with its own memory, for one page or one eval run."""
+    return localizer.session() if LOCALIZER_NAME == "lungloc" else MockLocalizer(list(graph.branches))
 
 
 @app.get("/health")
@@ -60,7 +65,7 @@ async def eval_step(body: dict) -> dict:
     if body.get("reset") or run not in _eval_sessions:
         if len(_eval_sessions) > 200:
             _eval_sessions.clear()
-        _eval_sessions[run] = Session(graph, localizer if LOCALIZER_NAME == "lungloc" else MockLocalizer(list(graph.branches)))
+        _eval_sessions[run] = Session(graph, new_localizer())
         _eval_sessions[run].localizer.reset()
     msg = {"seq": body.get("seq", 0), "image": body.get("image", ""), "last_action": body.get("last_action")}
     out = await run_in_threadpool(_eval_sessions[run].frame, msg)
@@ -71,7 +76,7 @@ async def eval_step(body: dict) -> dict:
 @app.websocket("/ws")
 async def ws(socket: WebSocket) -> None:
     await socket.accept()
-    s = Session(graph, localizer if LOCALIZER_NAME == "lungloc" else MockLocalizer(list(graph.branches)))
+    s = Session(graph, new_localizer())
     try:
         while True:
             msg = await socket.receive_json()
