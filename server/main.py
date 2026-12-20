@@ -16,7 +16,8 @@ from .graph import AirwayGraph
 from .session import Session
 
 log = logging.getLogger("lungpilot")
-APP_DIR = Path(__file__).resolve().parent.parent / "app"
+ROOT = Path(__file__).resolve().parent.parent
+APP_DIR = ROOT / "app"
 
 app = FastAPI(title="LungPilot")
 graph = AirwayGraph()
@@ -62,4 +63,5 @@ async def ws(socket: WebSocket) -> None:
         s.close()
 
 
+app.mount("/sim", StaticFiles(directory=ROOT / "sim"), name="sim")  # must come before "/"
 app.mount("/", StaticFiles(directory=APP_DIR, html=True), name="app")

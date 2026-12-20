@@ -1,7 +1,7 @@
 // LungPilot airway simulator. Draws only the scope image: no labels, no HUD.
 // Airway model and centerlines adapted from BronchSim (CC BY 4.0), see sim/README.md.
 import * as THREE from "three";
-import { FOV_DEG, STEP_MM, TOP_MARGIN_MM, TURN_DEG, orientation } from "./views.js";
+import { FOV_DEG, STEP_MM, TOP_MARGIN_MM, TURN_DEG, evalStarts, orientation } from "./views.js";
 
 const CAPTURE_PX = 448;
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
@@ -92,11 +92,21 @@ export async function createAirwaySim(canvas, { size = 896 } = {}) {
       placePose(own.reduce((a, c) => (Math.abs(c.s - s) < Math.abs(a.s - s) ? c : a)), yaw, pitch, backward);
     },
     setPose({ position, quaternion }) { pose.p.fromArray(position); pose.q.fromArray(quaternion).normalize(); snap(); },
+    /** Jumps to a hidden random spot: any branch equally likely, off center, and clear of the splits where names are ambiguous. */
+    randomStart() {
+      const seed = Math.floor(Math.random() * 2 ** 32);
+      const starts = evalStarts(graph, graph.branches.length * 8, seed).filter((v) => !v.near_junction);
+      const branches = [...new Set(starts.map((v) => v.branch_id))];
+      const pick = (list) => list[Math.floor(Math.random() * list.length)];
+      const branch = pick(branches);
+      sim.setPose(pick(starts.filter((v) => v.branch_id === branch)));
+    },
     /** Hidden truth, for the evaluator and Reveal only. Never send this to the localizer. */
     truePose() {
       const near = points.reduce((a, c) => { const d = c.v.distanceTo(pose.p); return d < a.d - 1e-6 ? { d, c } : a; }, { d: Infinity }).c;
       return {
         position: pose.p.toArray(), direction: new THREE.Vector3(0, 0, -1).applyQuaternion(pose.q).toArray(),
+        up: new THREE.Vector3(0, 1, 0).applyQuaternion(pose.q).toArray(),
         quaternion: pose.q.toArray(), branch: near.b.code, branch_id: near.b.id, s_mm: near.s,
       };
     },
