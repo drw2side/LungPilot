@@ -20,7 +20,7 @@
     <span class="badge" title="Proof of concept. Simulated airway and scope, synthetic targets.">Simulation · not for clinical use</span>
   </div>
   <ol class="steps" aria-label="Steps">
-    <li id="stepCt" class="active"><button class="steplink" id="backToCt" disabled>1 · Load CT</button></li>
+    <li id="stepCt" class="active"><button class="steplink" id="backToCt" disabled>1 · Start</button></li>
     <li id="stepMap">2 · Airway map</li>
     <li id="stepNav">3 · Navigate</li>
   </ol>
@@ -28,11 +28,20 @@
   <p id="conn" class="conn">Connecting…</p>
 </header>
 
-<!-- Step 1 and 2: CT upload and airway map building (proof of concept) -->
+<!-- Step 1 and 2: choose explore (no CT) or CT target; CT upload and airway map building (proof of concept) -->
 <section id="setup" class="setup">
   <div class="card setup-left">
-    <h2 class="title">Load a chest CT</h2>
-    <p class="lead">LungPilot turns a chest CT into an airway map, then guides the simulated robotic scope through it.</p>
+    <h2 class="title">How do you want to start?</h2>
+
+    <div class="choice">
+      <h3 class="choice-title"><span class="cn">A</span> Explore the airways <span class="tag ok">no CT needed</span></h3>
+      <p class="small">Drive the robotic scope and visit every branch. LungPilot tracks where you are and checks off each branch.</p>
+      <button id="skipCt" class="primary wide">Start exploring →</button>
+    </div>
+
+    <div class="choice">
+      <h3 class="choice-title"><span class="cn">B</span> Go to a target from a CT</h3>
+      <p class="small">Load a chest CT. LungPilot builds the airway map, finds the nodules and guides the scope to one.</p>
     <label id="drop" class="drop" tabindex="0">
       <input type="file" id="ctFile" accept=".zip,.dcm,.nii,.gz,.mha,.nrrd" hidden>
       <span class="drop-icon" aria-hidden="true">⬆</span>
@@ -40,10 +49,10 @@
       <span class="drop-sub">DICOM folder as .zip, .dcm, .nii or .nii.gz</span>
     </label>
     <div class="or"><span>or</span></div>
-    <button id="demoCt" class="primary wide">Use the sample CT</button>
-    <button id="skipCt" class="wide skip">Skip straight to the simulation →</button>
+    <button id="demoCt" class="wide ct-btn">Use the sample CT</button>
     <p class="note">The sample is a synthetic chest CT made from the bundled <a href="https://github.com/andreajonas/bronchsimulator" target="_blank" rel="noopener">BronchSim</a> airway, with 3 synthetic nodules (<a href="/demo/lungpilot_synthetic_chest_ct.nii.gz" download>download it, 1.9 MB</a>).
     Proof of concept: NIfTI slices are really read and shown, but whichever CT you choose, the airway map and targets are the bundled ones. Your file stays in this browser and is not uploaded.</p>
+    </div>
 
     <div id="pipeline" class="pipeline" hidden>
       <p id="ctName" class="ctname"></p>
@@ -65,12 +74,12 @@
       </figure>
       <figure class="tree-fig">
         <div id="preview" class="preview-map" aria-label="Airway map being built">
-          <div id="previewEmpty" class="empty"><span>The 3D airway map is built here from the CT.<br>Press <b>Use the sample CT</b> to start.</span></div>
+          <div id="previewEmpty" class="empty"><span>The 3D airway map is built here from the CT.<br>Choose <b>B</b> and load a CT to see it here.</span></div>
         </div>
         <figcaption>Airway map</figcaption>
       </figure>
     </div>
-    <p id="previewHint" class="small center">Choose a CT to start.</p>
+    <p id="previewHint" class="small center"></p>
   </div>
 </section>
 
@@ -129,7 +138,7 @@
     <div class="card-head">
       <div class="modes" role="radiogroup" aria-label="Mode">
         <label><input type="radio" name="mode" value="explore" checked><span>Explore all</span></label>
-        <label><input type="radio" name="mode" value="ct"><span>CT target</span></label>
+        <label id="ctTab" title="Load a CT on the Start screen to get targets"><input type="radio" name="mode" value="ct"><span>CT target</span></label>
       </div>
       <select id="nodule" aria-label="CT target" hidden></select>
       <div class="view-tools">

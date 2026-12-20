@@ -173,7 +173,15 @@ ol { padding-left:20px; margin:0; } li { margin:2px 0; } li .score { color:var(-
 
 /* ---------- findings from CT ---------- */
 .findings-title { margin-top:4px; color:var(--red); }
-.skip { margin-top:8px; }
+.choice { border:1px solid var(--line); background:var(--panel2); border-radius:12px; padding:14px; margin-top:14px; }
+.choice-title { display:flex; align-items:center; gap:8px; font-size:15px; text-transform:none; letter-spacing:0; color:var(--text); margin:0 0 4px; }
+.cn { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:6px; background:#2d3c43; font-size:13px; }
+.tag.ok { color:var(--teal); border-color:#1f5a53; margin-left:0; }
+.choice .drop { padding:18px 12px; margin-top:8px; }
+.choice .or { margin:10px 0; }
+button.ct-btn { background:var(--red); border-color:var(--red); color:#2a0b09; font-weight:650; }
+button.ct-btn:hover:not(:disabled) { background:#ff8179; }
+.modes label.off span { opacity:.4; cursor:not-allowed; }
 .empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:20px;
   color:var(--muted); font-size:15px; line-height:1.6; border:2px dashed #2c3940; border-radius:10px; z-index:1; pointer-events:none; }
 .findings.compact li { padding:7px 10px; cursor:pointer; }

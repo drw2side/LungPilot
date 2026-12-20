@@ -149,7 +149,16 @@ function showNav(on) {
   $("stepNav").className = on ? "active" : "";
 }
 $("backToCt").onclick = () => showNav(false);
+let ctLoaded = false;   // CT target mode needs a CT (sample or file); Explore all never does
+function setCtLoaded(on) {
+  ctLoaded = on;
+  $("ctTab").classList.toggle("off", !on);
+  $("ctTab").querySelector("input").disabled = !on;
+  $("ctTab").title = on ? "Navigate to a nodule found on the CT" : "Load a CT on the Start screen to get targets";
+}
+setCtLoaded(false);
 await createCtSetup({ graph, nodules, onDone: (noduleId) => {
+  if (noduleId) setCtLoaded(true);
   // a finding picked on the CT step opens CT target mode for it; otherwise Explore all
   document.querySelector(`input[name="mode"][value="${noduleId ? "ct" : "explore"}"]`).checked = true;
   if (noduleId) $("nodule").value = noduleId;
