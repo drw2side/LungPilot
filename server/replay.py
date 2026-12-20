@@ -12,13 +12,13 @@ import sys
 from pathlib import Path
 
 from .graph import AirwayGraph
-from .mock import MockLocalizer
 from .protocol import Observation
 
 
 def replay(folder: Path) -> None:
     graph = AirwayGraph()
-    localizer = MockLocalizer(list(graph.branches))  # swap for the real localizer
+    from .main import make_localizer
+    localizer = make_localizer()
     confident = correct = total = 0
     with open(folder / "log.jsonl") as f, open(folder / "replay.jsonl", "w") as out:
         for line in f:

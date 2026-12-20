@@ -1,10 +1,13 @@
-// 3D airway map: teal ✓ visited, gray ○ unexplored, amber ? candidate, blue → route, violet ◎ target.
+// 3D airway map, colored from Esra's coverage state (sent by the server with every estimate):
+// teal ✓ visited, amber ? uncertain or candidate, gray · frontier (an opening passed but not entered),
+// dark = not yet revealed, blue → route, violet ◎ target, ● where the system thinks it is.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 
-const COLORS = { visited: 0x2bb3a3, unexplored: 0x6b767c, candidate: 0xe3a33b, route: 0x5aa9ff, target: 0xb48cff };
-const CSS = { visited: "#2bb3a3", unexplored: "#9aa5ab", candidate: "#e3a33b", route: "#5aa9ff", target: "#b48cff" };
+const COLORS = { visited: 0x2bb3a3, frontier: 0x6b767c, hidden: 0x2a3236, candidate: 0xe3a33b, route: 0x5aa9ff, target: 0xb48cff };
+const CSS = { visited: "#2bb3a3", frontier: "#9aa5ab", hidden: "#56616700", candidate: "#e3a33b", route: "#5aa9ff", target: "#b48cff" };
+const SYM = { visited: "✓", frontier: "·", hidden: "", candidate: "?", route: "→", target: "◎" };
 
 export function createMap(container, graph, onPick) {
   const w = container.clientWidth, h = container.clientHeight;
@@ -22,7 +25,7 @@ export function createMap(container, graph, onPick) {
   group.rotation.x = -Math.PI / 2; // graph z is up: show it as screen up
   scene.add(group);
 
-  const meshes = {}, tags = {}, names = {};
+  const meshes = {}, tags = {}, names = {}, codes = {};
   const box = new THREE.Box3();
   for (const b of graph.branches) {
     const pts = b.points.map(p => new THREE.Vector3(...p));
@@ -34,6 +37,7 @@ export function createMap(container, graph, onPick) {
     group.add(mesh);
     meshes[b.id] = mesh;
     names[b.id] = b.name;
+    codes[b.id] = b.code ?? b.id;
     const el = document.createElement("div");
     el.className = "label";
     const tag = new CSS2DObject(el);
@@ -69,17 +73,20 @@ export function createMap(container, graph, onPick) {
   (function loop() { controls.update(); renderer.render(scene, camera); labels.render(scene, camera); requestAnimationFrame(loop); })();
 
   return {
-    // state: {visited:Set, candidates:Set, located, target, route:[], truth:{position}|null}
+    // state: {cov: {id: {status, frontier, ...}}, candidates:Set, located, target, route:[], truth}
     update(state) {
       const onRoute = new Set(state.route || []);
       for (const id of Object.keys(meshes)) {
-        let kind = state.visited.has(id) ? "visited" : "unexplored";
+        const c = state.cov?.[id];
+        let kind = c?.status === "visited" ? "visited" : c?.status === "uncertain" ? "candidate"
+                 : c?.frontier ? "frontier" : "hidden";
         if (state.candidates.has(id)) kind = "candidate";
         if (onRoute.has(id) && id !== state.located) kind = "route";
         if (id === state.target) kind = "target";
         meshes[id].material.color.setHex(COLORS[kind]);
-        const sym = { visited: "✓", unexplored: "○", candidate: "?", route: "→", target: "◎" }[kind];
-        tags[id].textContent = `${id === state.located ? "● " : ""}${sym} ${id}`;
+        const shown = kind !== "hidden";
+        tags[id].textContent = shown ? `${id === state.located ? "● " : ""}${SYM[kind]} ${codes[id]}` : "";
+        tags[id].style.display = shown ? "" : "none";
         tags[id].title = names[id];
         tags[id].style.color = CSS[kind];
         tags[id].style.fontWeight = id === state.located ? "700" : "400";

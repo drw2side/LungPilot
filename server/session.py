@@ -1,15 +1,19 @@
-"""One connected page: localizer, guide, visits, target, fallback switch, recorder, trial log."""
+"""One connected page: localizer, coverage, guide, target, fallback switch, recorder, trial log."""
 from __future__ import annotations
 
 import base64
 from dataclasses import asdict
 from typing import Optional
 
+import coverage as esra_cov  # guidance/coverage.py (on sys.path via server.graph)
+
 from .graph import AirwayGraph
-from .mock import MockGuide, MockLocalizer
+from .guide import Guide
 from .protocol import Estimate, Observation
 from .recorder import Recorder
 from .trials import TrialLog
+
+CONFIRMED = {"confirmed", "jump_accepted"}
 
 
 def decode_image(image: str) -> bytes:
@@ -19,13 +23,13 @@ def decode_image(image: str) -> bytes:
 
 
 class Session:
-    def __init__(self, graph: AirwayGraph) -> None:
+    def __init__(self, graph: AirwayGraph, localizer) -> None:
         self.graph = graph
-        self.localizer = MockLocalizer(list(graph.branches))  # swap for the real localizer
-        self.guide = MockGuide()                              # swap for the real guide
+        self.localizer = localizer
+        self.guide = Guide()
+        self.coverage = esra_cov.Coverage(graph.routing)  # built from localizer outputs only
         self.recorder = Recorder()
         self.trials = TrialLog()
-        self.visited: set[str] = set()   # kept across Lose tracking, never given to the localizer
         self.target: Optional[str] = None
         self.fallback = False
         self.last_est = Estimate()
@@ -35,6 +39,7 @@ class Session:
     # ---- control messages ----
     def lost(self) -> dict:
         self.localizer.reset()
+        self.coverage.reset_tracking()  # keeps visit history, forgets position
         self.last_est = Estimate()
         self.trials.start("simulator" if self.fallback else "localizer")
         self.pending_event = "lost"
@@ -47,7 +52,7 @@ class Session:
         result = self.trials.finish(top, est.uncertain, true_branch)
         route = []
         if result["outcome"] == "correct" and top:
-            route = self.guide.plan(self.graph, top, None, self.visited, self.target).route
+            route = self.guide.plan(self.graph, top, None, self.coverage.visited, self.target).route
         return {"type": "reveal", **result, "route": route}
 
     def set_target(self, branch: Optional[str]) -> None:
@@ -55,20 +60,26 @@ class Session:
 
     def set_record(self, on: bool) -> dict:
         if on:
-            d = self.recorder.start()
-            return {"type": "record_ok", "on": True, "dir": str(d)}
+            return {"type": "record_ok", "on": True, "dir": str(self.recorder.start())}
         self.recorder.stop()
         return {"type": "record_ok", "on": False}
 
     def reset(self) -> None:
         self.localizer.reset()
-        self.visited.clear()
+        self.coverage = esra_cov.Coverage(self.graph.routing)
         self.target = None
         self.last_est = Estimate()
 
     # ---- frames ----
     def _true_branch(self, pose: Optional[dict]) -> Optional[str]:
         return self.graph.nearest_branch(pose["position"]) if pose else None
+
+    def map_state(self) -> dict:
+        state = self.coverage.map_state()
+        return {"current": state["current"], "summary": state["summary"],
+                "branches": [{k: b[k] for k in ("id", "status", "symbol", "revealed", "frontier",
+                                                "visits", "current", "schematic")}
+                             for b in state["branches"]]}
 
     def frame(self, msg: dict) -> dict:
         obs = Observation(seq=int(msg.get("seq", 0)), image_jpeg=decode_image(msg.get("image", "")),
@@ -81,34 +92,38 @@ class Session:
         est = self.localizer.observe(obs)          # image + action only
         self.last_est = est
         true_branch = self._true_branch(true_pose)
+        top = est.candidates[0] if est.candidates else None
 
         if self.fallback and true_pose:
-            located, pose, source = true_branch, true_pose, "simulator"
+            # fallback switch: the simulator pose stands in for the localizer
+            ev = self.coverage.update(esra_cov.Observation(true_branch, 1.0, False))
+            pose, source, uncertain = true_pose, "simulator", False
         else:
-            located = est.candidates[0].branch if (est.candidates and not est.uncertain) else None
-            pose, source = est.pose, "localizer"
+            ev = self.coverage.update(esra_cov.Observation(top.branch if top else None,
+                                                          top.score if top else None, est.uncertain))
+            pose, source, uncertain = est.pose, "localizer", est.uncertain
+        located = self.coverage.anchor if ev["kind"] in CONFIRMED else None
 
-        if located:
-            self.visited.add(located)
-        top = est.candidates[0].branch if est.candidates else None
-        self.trials.frame(obs.seq, obs.last_action, top, est.uncertain, true_branch, true_pose)
+        self.trials.frame(obs.seq, obs.last_action, top.branch if top else None, est.uncertain,
+                          true_branch, true_pose)
 
         route, step = [], None
         if located:  # hold the route and guidance while unsure
-            g = self.guide.plan(self.graph, located, pose, self.visited, self.target)
+            g = self.guide.plan(self.graph, located, pose, self.coverage.visited, self.target)
             route, step = g.route, g.step
 
         return {
             "type": "estimate", "seq": obs.seq,
             "candidates": [asdict(c) for c in est.candidates],
-            "uncertain": est.uncertain if source == "localizer" else False,
+            "uncertain": uncertain,
             "proposed_turn": est.proposed_turn if source == "localizer" else None,
             "reason": est.reason if source == "localizer" else None,
-            "located": located, "pose_source": source,
+            "located": located, "pose_source": source, "coverage_event": ev["kind"],
             "route": route, "target": self.target,
             "step": asdict(step) if step else None,
             "guidance": step.text if step else None,
-            "visited": sorted(self.visited),
+            "visited": sorted(self.coverage.visited),
+            "map": self.map_state(),
             "recording": self.recorder.on,
         }
 

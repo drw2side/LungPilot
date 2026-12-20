@@ -7,12 +7,16 @@ then open http://localhost:8000
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
 from .graph import AirwayGraph
+from .mock import MockLocalizer
+from .real_localizer import LunglocLocalizer, index_available
 from .session import Session
 
 log = logging.getLogger("lungpilot")
@@ -23,9 +27,22 @@ app = FastAPI(title="LungPilot")
 graph = AirwayGraph()
 
 
+def make_localizer():
+    """DINOv2 localizer if its index is built, else the mock. LUNGPILOT_LOCALIZER=mock forces the mock."""
+    if os.environ.get("LUNGPILOT_LOCALIZER") != "mock" and index_available():
+        log.warning("localizer: lungloc (DINOv2)")
+        return LunglocLocalizer()
+    log.warning("localizer: MOCK (build localization/data/index for the real one)")
+    return MockLocalizer(list(graph.branches))
+
+
+localizer = make_localizer()  # loaded once, shared (lungloc keeps no per-page memory)
+LOCALIZER_NAME = "lungloc" if isinstance(localizer, LunglocLocalizer) else "mock"
+
+
 @app.get("/health")
 def health() -> dict:
-    return {"ok": True}
+    return {"ok": True, "localizer": LOCALIZER_NAME}
 
 
 @app.get("/graph")
@@ -36,13 +53,13 @@ def get_graph() -> dict:
 @app.websocket("/ws")
 async def ws(socket: WebSocket) -> None:
     await socket.accept()
-    s = Session(graph)
+    s = Session(graph, localizer if LOCALIZER_NAME == "lungloc" else MockLocalizer(list(graph.branches)))
     try:
         while True:
             msg = await socket.receive_json()
             kind = msg.get("type")
             if kind == "frame":
-                await socket.send_json(s.frame(msg))
+                await socket.send_json(await run_in_threadpool(s.frame, msg))
             elif kind == "lost":
                 await socket.send_json(s.lost())
             elif kind == "reveal":

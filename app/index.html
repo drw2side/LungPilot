@@ -38,9 +38,11 @@
 
     <div id="map" class="map" aria-label="Airway map"></div>
     <p class="legend">
-      <span class="k teal">✓ visited</span><span class="k gray">○ unexplored</span>
-      <span class="k amber">? candidate</span><span class="k blue">→ route</span><span class="k violet">◎ target</span>
+      <span class="k teal">✓ visited</span><span class="k amber">? uncertain</span><span class="k gray">· opening not entered</span>
+      <span class="k blue">→ route</span><span class="k violet">◎ target</span><span class="k">● you are here</span>
     </p>
+    <h2>Explored so far <span id="covSummary" class="small"></span></h2>
+    <svg id="minimap" class="minimap" aria-label="Explored airway minimap"></svg>
     <p class="small">Click a branch to set it as the target. <button id="clearTarget" class="link">Clear target</button></p>
 
     <h2>Where am I?</h2>

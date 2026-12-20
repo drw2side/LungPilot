@@ -40,6 +40,13 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Ayşegül (localization)
 
+- [ ] Your localizer is now live in the server (`server/real_localizer.py`, used whenever
+  `localization/data/index` exists). Until your best-turn picker lands, the adapter picks
+  the look direction whose predicted views (`index.predict`) differ most across the top 3
+  candidates. Replace it whenever yours is ready. With the placeholder thresholds most
+  live frames come out uncertain (e.g. Trachea 0.935 vs RML 0.900). When can you send
+  tuned `min_margin` / `min_score`? (Kayra, 2026-12-20)
+
 - [x] The server calls your localizer as `observe(obs) -> Estimate` and `reset()`
   (see `server/protocol.py`). `obs` has the JPEG bytes and the last action, never the true
   pose. `Estimate` has ranked `candidates` (branch id + similarity), `uncertain`,
@@ -84,7 +91,7 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
     `guide.plan(graph, branch, pose, visited, target) -> Guidance` (stand-in in `server/mock.py`,
     `MockGuide`); pose has `position`, `direction`, `up` in graph coordinates. Change the
     signature if you need to, just tell me.
-- [ ] Esra wants a side minimap of the bronchial tree that reveals explored branches
+- [x] Esra wants a side minimap of the bronchial tree that reveals explored branches
   like a dungeon map (visited branches shown, unexplored hidden or gray). Will you draw
   it in `app/`? Guidance will provide the data: a per-branch status (visited, uncertain,
   unvisited), a symbol (✓, ?, ·), a "revealed" flag, a "frontier" flag for unexplored
@@ -92,12 +99,20 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
   (0..1 coordinates) and the real centerline seen from the front. Tell us what format
   you want (a JSON object per step? polling or pushed?) and which layout you prefer.
   Please check and answer here. (Esra, 2026-12-20)
+  - Kayra: Done in `app/minimap.js`, using the tidy tree layout. The server pushes
+    `coverage.map_state()` (without the anatomical layout) inside every `estimate` message
+    as `map`, so no polling. The 3D map is colored from the same data. Coverage now runs
+    in the server from the localizer's outputs only (`server/session.py`).
 
-- [ ] The simulator now runs inside your page on the `feat/simulator` branch. It changes
+- [x] The simulator now runs inside your page on the `feat/simulator` branch. It changes
   `app/scope.js`, `app/main.js`, `app/index.html`, `app/style.css`, `app/README.md` and
   `server/main.py`. Frames now come from `scope.frame()` and the server also serves `sim/`.
   You run it the same way as before. Can you check it, and is it OK to merge into `main`?
   (Egemen, 2026-12-20)
-- [ ] Can the map show short names such as RUL instead of `b4`? The ids stay the same.
+  - Kayra: Checked on my Mac: real airway in the page, Lose tracking, Find me and Reveal work.
+    Merged into `main`.
+- [x] Can the map show short names such as RUL instead of `b4`? The ids stay the same.
   `code` in `sim/airway_graph_mm.json` (same branch) has a short name for each id.
   (Egemen, 2026-12-20)
+  - Kayra: Yes, done. The server reads `code` from that file and the map, minimap,
+    candidate list and Reveal box show it.

@@ -2,11 +2,14 @@
 // Message format: see server/protocol.py.
 import { createScope } from "./scope.js";
 import { createMap } from "./map.js";
+import { createMinimap } from "./minimap.js";
 
 const SEND_HZ = 4;
 const $ = (id) => document.getElementById(id);
 const graph = await (await fetch("/graph")).json();
 const NAME = Object.fromEntries(graph.branches.map(b => [b.id, b.name]));
+const CODE = Object.fromEntries(graph.branches.map(b => [b.id, b.code ?? b.id]));
+const code = (id) => CODE[id] ?? id ?? "none";
 
 const state = {
   est: null,            // latest estimate message
@@ -24,6 +27,7 @@ const map = createMap($("map"), graph, (branch) => {
   send({ type: "set_target", branch: state.target });
   redraw();
 });
+const minimap = createMinimap($("minimap"), graph);
 
 // ---------- socket ----------
 let socket, seq = 0;
@@ -106,20 +110,28 @@ $("record").onchange = (e) => send({ type: "record", on: e.target.checked });
 // ---------- display ----------
 const ARROW_ROT = { up: 0, right: 90, down: 180, left: 270, back: 180 };
 
+let lastMap = null;
+function summaryText(s) {
+  if (!s) return "";
+  const v = s.visited;
+  const n = s.branches;
+  return v != null && n != null ? `(${v} of ${n} branches)` : "";
+}
+
 function redraw() {
   const m = state.est;
   const list = $("candidates");
   list.innerHTML = "";
   for (const c of m?.candidates ?? []) {
     const li = document.createElement("li");
-    li.innerHTML = `${c.branch} ${NAME[c.branch] ?? ""} <span class="score">similarity ${c.score.toFixed(3)}</span>`;
+    li.innerHTML = `${code(c.branch)} <span class="small">${NAME[c.branch] ?? ""}</span> <span class="score">similarity ${c.score.toFixed(3)}</span>`;
     list.appendChild(li);
   }
   const st = $("status");
   if (!m) { st.textContent = state.lost ? "Tracking lost. Press Find me." : "Waiting for frames…"; st.className = "lost"; }
-  else if (m.pose_source === "simulator") { st.textContent = `In ${m.located} (simulator pose)`; st.className = "sure"; }
+  else if (m.pose_source === "simulator") { st.textContent = `In ${code(m.located)} (simulator pose)`; st.className = "sure"; }
   else if (m.uncertain) { st.textContent = `Still uncertain${m.proposed_turn ? `, suggests looking ${m.proposed_turn}` : ""}`; st.className = "uncertain"; }
-  else { st.textContent = `Located: ${m.located}`; st.className = "sure"; }
+  else { st.textContent = `Located: ${code(m.located)}`; st.className = "sure"; }
   $("reason").textContent = m?.reason ?? "";
 
   // overlay: amber "look" arrow while uncertain, teal step arrow when guiding
@@ -139,19 +151,24 @@ function redraw() {
   if (r) {
     box.className = `reveal ${r.outcome}`;
     const words = { correct: "Correct", wrong: "Wrong", unresolved: "Unresolved (still uncertain)" };
-    box.textContent = `${words[r.outcome]}. True branch: ${r.true_branch}. Estimate: ${r.estimate ?? "none"}. ` +
-      `Moves: ${r.moves}.` + (r.route.length > 1 ? ` Route to unvisited: ${r.route.join(" → ")}.` : "");
+    box.textContent = `${words[r.outcome]}. True branch: ${code(r.true_branch)}. Estimate: ${code(r.estimate)}. ` +
+      `Moves: ${r.moves}.` + (r.route.length > 1 ? ` Route: ${r.route.map(code).join(" → ")}.` : "");
   }
 
   for (const id of ["find1", "find3", "lose", "reveal"]) $(id).disabled = state.finding;
 
   const showTruth = state.fallback || !!r;
+  const cov = Object.fromEntries((m?.map?.branches ?? lastMap?.branches ?? []).map(b => [b.id, b]));
+  if (m?.map) lastMap = m.map;
+  const route = r?.route?.length ? r.route : (m?.route ?? []);
+  minimap.update(lastMap, { route, target: state.target });
+  $("covSummary").textContent = lastMap ? summaryText(lastMap.summary) : "";
   map.update({
-    visited: state.visited,
+    cov,
     candidates: new Set(m?.uncertain ? m.candidates.map(c => c.branch) : []),
     located: m?.located ?? null,
     target: state.target,
-    route: r?.route?.length ? r.route : (m?.route ?? []),
+    route,
     truth: showTruth ? scope.truePose() : null,
   });
 }
