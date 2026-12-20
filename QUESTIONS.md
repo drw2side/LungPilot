@@ -1,0 +1,39 @@
+# Open questions
+
+Add a question under the person it is for. Answer inline and mark it done.
+Format: `- [ ] question (asked by, date)`, then `  - answer`.
+
+## Egemen (sim)
+
+- [ ] Are the units in BronchSim's `airway.data.js` millimetres? The file only
+  says `scale: 1`. Guidance step sizes ("advance 5 mm") depend on it. (Esra, 2026-12-20)
+- [ ] Does the simulator move or rotate the model after loading, or use the data
+  coordinates as they are? If it does, what is the transform? (Esra, 2026-12-20)
+- [ ] Is `guidance/airway_graph.json` (format in `guidance/GRAPH_FORMAT.md`) OK as
+  the agreed graph file, with BronchSim's branch ids `b0` to `b10`? Tell us what to
+  change by 0:30. (Esra, 2026-12-20)
+
+- [ ] Can the BronchSim view run inside our page (`app/scope.js`), so the page grabs the
+  canvas and sends frames to the server? `scope.js` has the three calls the rest of the app
+  needs: `applyAction(name)`, `truePose()` and `randomPlacement()`. Right now it draws
+  stand-in tubes along Esra's centerlines. (Kayra, 2026-12-20)
+- [ ] Camera actions are 15° turns about the camera's own axes and 5 mm advance/retreat,
+  named `turn_left_15`, `turn_right_15`, `turn_up_15`, `turn_down_15`, `advance_5`,
+  `retreat_5`. Can the reference renderer use exactly these? (Kayra, 2026-12-20)
+
+## Ayşegül (localization)
+
+- [ ] The server calls your localizer as `observe(obs) -> Estimate` and `reset()`
+  (see `server/protocol.py`). `obs` has the JPEG bytes and the last action, never the true
+  pose. `Estimate` has ranked `candidates` (branch id + similarity), `uncertain`,
+  `proposed_turn`, a short `reason` and an optional `pose`. Does that fit, or what do
+  you need changed? (Kayra, 2026-12-20)
+
+- [ ] Is "which branch" always one of the 11 ids `b0` to `b10`? Segments such as
+  "RLL: Superior" are points inside a terminal branch, not branches. (Esra, 2026-12-20)
+
+## Kayra (app, server)
+
+- [ ] Do you want the guidance output as the route format in `GRAPH_FORMAT.md`
+  (branch ids, names, direction, points with mm), or something else for the map
+  and the step text? (Esra, 2026-12-20)

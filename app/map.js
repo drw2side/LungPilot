@@ -1,0 +1,91 @@
+// 3D airway map: teal ✓ visited, gray ○ unexplored, amber ? candidate, blue → route, violet ◎ target.
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+
+const COLORS = { visited: 0x2bb3a3, unexplored: 0x6b767c, candidate: 0xe3a33b, route: 0x5aa9ff, target: 0xb48cff };
+const CSS = { visited: "#2bb3a3", unexplored: "#9aa5ab", candidate: "#e3a33b", route: "#5aa9ff", target: "#b48cff" };
+
+export function createMap(container, graph, onPick) {
+  const w = container.clientWidth, h = container.clientHeight;
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(w, h);
+  renderer.setClearColor(0x0c0f11);
+  container.appendChild(renderer.domElement);
+  const labels = new CSS2DRenderer();
+  labels.setSize(w, h);
+  Object.assign(labels.domElement.style, { position: "absolute", top: "0", pointerEvents: "none" });
+  container.appendChild(labels.domElement);
+
+  const scene = new THREE.Scene();
+  const group = new THREE.Group();
+  group.rotation.x = -Math.PI / 2; // graph z is up: show it as screen up
+  scene.add(group);
+
+  const meshes = {}, tags = {}, names = {};
+  const box = new THREE.Box3();
+  for (const b of graph.branches) {
+    const pts = b.points.map(p => new THREE.Vector3(...p));
+    pts.forEach(p => box.expandByPoint(p));
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, Math.max(1, b.radius * 0.35), 8, false),
+                                new THREE.MeshBasicMaterial({ color: COLORS.unexplored }));
+    mesh.userData.branch = b.id;
+    group.add(mesh);
+    meshes[b.id] = mesh;
+    names[b.id] = b.name;
+    const el = document.createElement("div");
+    el.className = "label";
+    const tag = new CSS2DObject(el);
+    tag.position.copy(curve.getPoint(0.6));
+    group.add(tag);
+    tags[b.id] = el;
+  }
+  const marker = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  marker.visible = false;
+  group.add(marker);
+
+  const center = box.getCenter(new THREE.Vector3()).applyEuler(group.rotation);
+  const size = box.getSize(new THREE.Vector3()).length();
+  const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 500);
+  camera.position.set(center.x, center.y, center.z + size * 1.1);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.copy(center);
+  controls.update();
+
+  // click a branch to set the target
+  const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+  let downAt = null;
+  renderer.domElement.addEventListener("pointerdown", e => { downAt = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener("pointerup", e => {
+    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4) return; // was a drag
+    const r = renderer.domElement.getBoundingClientRect();
+    mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(mouse, camera);
+    const hit = ray.intersectObjects(Object.values(meshes))[0];
+    if (hit) onPick(hit.object.userData.branch);
+  });
+
+  (function loop() { controls.update(); renderer.render(scene, camera); labels.render(scene, camera); requestAnimationFrame(loop); })();
+
+  return {
+    // state: {visited:Set, candidates:Set, located, target, route:[], truth:{position}|null}
+    update(state) {
+      const onRoute = new Set(state.route || []);
+      for (const id of Object.keys(meshes)) {
+        let kind = state.visited.has(id) ? "visited" : "unexplored";
+        if (state.candidates.has(id)) kind = "candidate";
+        if (onRoute.has(id) && id !== state.located) kind = "route";
+        if (id === state.target) kind = "target";
+        meshes[id].material.color.setHex(COLORS[kind]);
+        const sym = { visited: "✓", unexplored: "○", candidate: "?", route: "→", target: "◎" }[kind];
+        tags[id].textContent = `${id === state.located ? "● " : ""}${sym} ${id}`;
+        tags[id].title = names[id];
+        tags[id].style.color = CSS[kind];
+        tags[id].style.fontWeight = id === state.located ? "700" : "400";
+      }
+      marker.visible = !!state.truth;
+      if (state.truth) marker.position.set(...state.truth.position);
+    },
+  };
+}

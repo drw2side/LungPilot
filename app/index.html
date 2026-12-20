@@ -6,25 +6,54 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
 </script>
 </head>
 <body>
 <main>
   <section class="scope">
-    <canvas id="scope" width="640" height="640" aria-label="Scope camera view"></canvas>
-    <div id="guidance" class="guidance" hidden></div>
-    <p class="hint">Arrow keys turn · W / S advance and retreat · placeholder airway until the BronchSim view lands</p>
+    <div class="scope-wrap">
+      <canvas id="scope" width="640" height="640" aria-label="Scope camera view"></canvas>
+      <svg id="arrow" class="arrow" viewBox="-50 -50 100 100" hidden aria-hidden="true">
+        <path d="M0,-38 L22,-8 L8,-8 L8,30 L-8,30 L-8,-8 L-22,-8 Z"/>
+      </svg>
+      <div id="guidance" class="guidance" hidden></div>
+      <div id="lostBanner" class="lost" hidden>Tracking lost</div>
+    </div>
+    <div class="controls">
+      <button id="lose" class="warn">Lose tracking</button>
+      <button id="find1">Find me: 1 move</button>
+      <button id="find3">Find me: up to 3</button>
+      <button id="reveal">Reveal</button>
+    </div>
+    <p class="hint">Arrow keys turn 15° · W / S advance and retreat · placeholder airway until the BronchSim view lands</p>
   </section>
+
   <aside class="panel">
     <h1>LungPilot</h1>
     <p id="conn" class="conn">Connecting…</p>
+
+    <div id="map" class="map" aria-label="Airway map"></div>
+    <p class="legend">
+      <span class="k teal">✓ visited</span><span class="k gray">○ unexplored</span>
+      <span class="k amber">? candidate</span><span class="k blue">→ route</span><span class="k violet">◎ target</span>
+    </p>
+    <p class="small">Click a branch to set it as the target. <button id="clearTarget" class="link">Clear target</button></p>
+
     <h2>Where am I?</h2>
     <ol id="candidates"></ol>
     <p id="status"></p>
-    <h2>Last move</h2>
-    <p id="action">none</p>
-    <button id="reset">Reset estimate</button>
+    <p id="reason" class="small"></p>
+    <div id="revealBox" class="reveal" hidden></div>
+
+    <h2>Options</h2>
+    <label><input type="checkbox" id="fallback"> Use simulator pose (fallback)</label>
+    <label><input type="checkbox" id="record"> Record frames</label>
+    <p id="recInfo" class="small"></p>
+    <p class="small">Last move: <span id="action">none</span></p>
   </aside>
 </main>
 <script type="module" src="main.js"></script>

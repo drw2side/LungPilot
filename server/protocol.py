@@ -1,26 +1,33 @@
-"""Shared message shapes between the page (app/) and the server.
+"""Shared message shapes between the page (app/) and the server, over one WebSocket at /ws.
 
-Page -> server, one JSON message per frame:
-    {"type": "frame",
-     "seq": 12,                         # increasing frame counter
-     "image": "<base64 JPEG>",          # clean RGB view, no HUD
-     "last_action": "turn_right_15",    # relative command since last frame, or null
-     "true_pose": {...}}                # simulator ground truth, evaluator ONLY
+Page -> server
+  {"type": "frame", "seq": 12, "image": "<base64 JPEG>", "last_action": "turn_right_15" | null,
+   "true_pose": {"position": [x,y,z], "direction": [..], "up": [..]}}   # evaluator ONLY
+  {"type": "lost"}                  # Lose tracking: clear estimate and movement history, start a trial
+  {"type": "reveal"}                # compare estimate with the true branch, end the trial
+  {"type": "set_target", "branch": "RUL" | null}
+  {"type": "set_fallback", "on": true}   # use simulator pose instead of the localizer
+  {"type": "record", "on": true}         # start / stop saving frames to recordings/
+  {"type": "reset"}
 
-Server -> page, one JSON reply per frame:
-    {"type": "estimate",
-     "seq": 12,
-     "candidates": [{"branch": "RB1", "score": 0.82}, ...],  # ranked, scores are similarities
-     "uncertain": true,
-     "proposed_turn": "right" | "left" | "up" | "down" | null,
-     "guidance": "bend right 15°, advance 5 mm" | null,
-     "pose": {"position": [x, y, z], "direction": [dx, dy, dz]} | null}
+Server -> page
+  {"type": "estimate", "seq": 12,
+   "candidates": [{"branch": "RB1", "score": 0.82}, ...],   # ranked similarity scores
+   "uncertain": true, "proposed_turn": "right" | null, "reason": "..." | null,
+   "located": "RMB" | null,                 # branch the system believes it is in (null when unsure)
+   "pose_source": "localizer" | "simulator",
+   "route": ["RMB", "RUL"], "target": "RUL" | null,
+   "step": {"turn": "right" | "left" | "up" | "down" | "back" | null, "angle": 30, "advance_mm": 5, "text": "..."} | null,
+   "guidance": "bend right 30°, then advance 5 mm" | null,
+   "visited": ["Trachea", "RMB"], "recording": false}
+  {"type": "reveal", "true_branch": "RUL", "estimate": "RUL" | null, "uncertain": false,
+   "outcome": "correct" | "wrong" | "unresolved", "moves": 2, "route": [...]}
 
-Rule: true_pose is passed to the evaluator and never to the localizer or guide.
+Rule: true_pose goes to the evaluator, the recorder and the fallback switch, never to the localizer.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field
 from typing import Optional
 
 
@@ -42,16 +49,19 @@ class Estimate:
     candidates: list[Candidate] = field(default_factory=list)
     uncertain: bool = True
     proposed_turn: Optional[str] = None
+    reason: Optional[str] = None
     pose: Optional[dict] = None
 
 
-def estimate_message(seq: int, est: Estimate, guidance: Optional[str]) -> dict:
-    return {
-        "type": "estimate",
-        "seq": seq,
-        "candidates": [asdict(c) for c in est.candidates],
-        "uncertain": est.uncertain,
-        "proposed_turn": est.proposed_turn,
-        "guidance": guidance,
-        "pose": est.pose,
-    }
+@dataclass
+class Step:
+    turn: Optional[str]
+    angle: int
+    advance_mm: int
+    text: str
+
+
+@dataclass
+class Guidance:
+    route: list[str]
+    step: Optional[Step]
