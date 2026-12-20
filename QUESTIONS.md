@@ -199,7 +199,7 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Kayra (app, server)
 
-- [ ] **The wall fix works, but it now loops: "turn back left", "look right", "turn back left", ...**
+- [x] **The wall fix works, but it now loops: "turn back left", "look right", "turn back left", ...**
   Thanks for the quick fix. I followed only the on-screen instructions for 60 steps on `f08d30b`. It no
   longer drifts into a wall, but from step 41 to 60, near the LULB split, it swapped between one look
   and undoing it, and never settled.
@@ -212,6 +212,12 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
   alone is not enough advice. (2) The text says "Facing a wall" also when only the 3-look limit was
   hit. The best match was 0.912 at the end, so "Looks are not helping" fits better in that case.
   (Egemen, 2026-12-20)
+  **Kayra:** Fixed as you suggested. Once stuck it keeps undoing until all looks are undone (or the
+  position is confirmed), then proposes no more looks until the next advance or retreat and shows
+  "Not sure here: steer toward an opening, then advance 5 mm". The text now says "Facing a wall" only
+  when the best match is below 0.80, otherwise "Looks not helping". New fields: `stuck_reason`,
+  `looks_spent`. Checked with a fake always-uncertain localizer (3 looks, 3 undos, then no looks until
+  an advance); please rerun your 60-step check when you can.
 - [x] **Demo risk: following the "Look ..." arrow again and again can leave the camera facing a wall.**
   Seen on the latest `main` with the full album: I followed only the on-screen instructions for 40 steps.
   Around the LULB split it kept asking for another look, and ended facing the wall with a top score of
