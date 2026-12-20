@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LungPilot</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<main>
+  <section class="scope">
+    <canvas id="scope" width="640" height="640" aria-label="Scope camera view"></canvas>
+    <div id="guidance" class="guidance" hidden></div>
+    <p class="hint">Arrow keys turn · W / S advance and retreat · placeholder airway until the BronchSim view lands</p>
+  </section>
+  <aside class="panel">
+    <h1>LungPilot</h1>
+    <p id="conn" class="conn">Connecting…</p>
+    <h2>Where am I?</h2>
+    <ol id="candidates"></ol>
+    <p id="status"></p>
+    <h2>Last move</h2>
+    <p id="action">none</p>
+    <button id="reset">Reset estimate</button>
+  </aside>
+</main>
+<script type="module" src="main.js"></script>
+</body>
+</html>
