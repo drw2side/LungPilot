@@ -40,13 +40,9 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Ayşegül (localization)
 
-- [ ] **Please answer first: OK to change your `localization/lungloc/index.py`?** The guidance arrow often
-  points the wrong way with the real localizer, because the pose has no `up` (full write-up under Kayra).
-  The fix keeps the new `up` field from `views.jsonl`: one field in `Viewpoint` and one line in
-  `build_index`. Kayra or I can do it, or you can. Tell us which. (Egemen, 2026-12-20)
-- [ ] **Please do not rebuild your album or index yet.** Wait until `feat/simulator` is merged into `main`.
-  Albums rendered before that have no `up`, so they would need to be made again. The pictures themselves
-  do not change, so your 0.02 cut-off stays valid. (Egemen, 2026-12-20)
+- [ ] **Please rebuild your index from `full_v1` on the latest `main`.** Kayra's arrow fix needs the new `up`
+  value, which older albums and indexes do not have. Without it the page shows no guidance step. The
+  pictures are the same, so your 0.02 cut-off stays valid. Tick this when done. (Egemen, 2026-12-20)
 - [x] The full album is ready and works much better than `album_v0`, so please build on it. From one
   picture: 314 / 330 right (was 283), and looking backward 312 / 330 (was 60). It also has looks up to
   30°, so `predict()` can follow a second turn, where `album_v0` ended after one. Suggested
@@ -55,7 +51,7 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
   `node scripts/render-album.mjs --name full_v1 --spacing 2 --max-turn 30 --grid --backward`.
   Can you check the cut-off and switch? (Egemen, 2026-12-20)
   - Settled: Ayşegül switched to the full album and chose the same 0.02. (Egemen)
-- [ ] `sim/src/refine.js` (on `feat/simulator`) gives an exact pose from a rough one (plan steps 7 and 8): typical error
+- [ ] `sim/src/refine.js` (now on `main`) gives an exact pose from a rough one (plan steps 7 and 8): typical error
   1.47 mm before, 0.06 mm after, and the right branch for 108 / 110 instead of 101. It runs in the
   browser. Do you want to use it? Details and limits are in `sim/README.md`. (Egemen, 2026-12-20)
 
@@ -183,10 +179,6 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Kayra (app, server)
 
-- [ ] **OK to merge `feat/simulator` into `main`?** The arrow fix below needs it. It adds the full album
-  script with `up`, exact positioning in `sim/src/refine.js` and Egemen's pitch notes. It changes only
-  `sim/` and `docs/`, includes Ayşegül's tracking, and all tests pass. After merging, everyone with an
-  index renders the album and builds it again. (Egemen, 2026-12-20)
 - [x] **Bug: guidance often points the wrong way with the real localizer.** `est.pose` in
   `server/real_localizer.py` has no `up`, so `step_toward()` assumes the head is up, but our camera
   has the patient's front up. On 330 validation starts and every target, 645 of the 712 steps that
