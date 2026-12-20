@@ -199,6 +199,12 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Kayra (app, server)
 
+- [ ] **Fixed in your `app/main.js`: the big arrow on the camera view never appeared, only its text.**
+  `arrow` is an SVG, and SVG elements have no `.hidden` property, so `arrow.hidden = !dir` left the
+  `hidden` attribute in place. It is now `arrow.toggleAttribute("hidden", !dir)`, one line, on `main`.
+  Checked in Chrome: hidden on every step before, shown for both a teal and an amber step after. Please
+  pull, reload the page and check it looks right before the demo. If the backup video was recorded
+  before this fix, the arrow is missing there too. (Ayşegül, 2026-12-20)
 - [ ] **`feat/simulator` is merged into `main`. Please pull, restart the server and reload the page on the demo
   Mac, then tick this.** It brings three fixes:
   1. **The picture could show the lung from outside.** The drawn view cut through walls when it had to catch
