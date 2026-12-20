@@ -40,6 +40,31 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Ayşegül (localization)
 
+- [ ] **What's still needed from you before merge 2** (Kayra, 2026-12-20). Your tuned
+  cut-offs are merged and live, thank you. Two pieces are left, and the results slide
+  depends on them:
+  1. **Tracking across turns (plan step 6).** After `reset()`, `observe(obs)` should combine
+     what it has seen over the moves, not judge only the latest frame. Suggested way, using
+     what `ReferenceIndex` already has: keep each candidate's viewpoint; when `obs.last_action`
+     is a turn, move each candidate to `index.predict(viewpoint, turn)`, score how well the
+     new frame fits that prediction, and add it to the candidate's running score. Re-retrieve
+     globally if every prediction fits badly. `uncertain` should come from the combined scores.
+     Right now our chosen turns don't beat random turns (50 vs 54 of 73 resolved), most likely
+     because only the last frame counts.
+  2. **Your turn picker (plan step 5)** to replace my stand-in in `server/real_localizer.py`
+     (`_pick_turn`: mean pairwise cosine distance of the predicted views of the top 3).
+     Return the turn as `left` / `right` / `up` / `down` / `None` and a one-line reason.
+
+  **Interface to keep:** a class with `observe(obs) -> Estimate` and `reset()` (see
+  `server/protocol.py`; `obs.image_jpeg` is JPEG bytes, `obs.last_action` e.g. `turn_left_15`).
+  Either give me that class in `lungloc`, or keep `Localizer.observe(image)` and add a
+  stateful wrapper; I'll adapt `server/real_localizer.py` either way.
+  **Where:** a branch such as `aysegul/tracking` with a pull request into `main`.
+  **Test:** `node eval/run-eval.mjs --seed 2` (validation) while you tune; leave seed 1 for the
+  final run, which I'll do after merging.
+  **When:** as soon as you can, before merge 2. Please reply here with a rough time, or say
+  if you'd rather I write the tracking part.
+
 - [ ] The evaluation harness is in `eval/` (`node eval/run-eval.mjs`). It runs single frame,
   random turns and active turns on the same hidden starts and scores the localizer's
   estimate after the last move. Two things it relies on from you: (1) after your tracking
