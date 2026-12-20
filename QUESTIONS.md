@@ -34,6 +34,15 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Kayra (app, server)
 
-- [ ] Do you want the guidance output as the route format in `GRAPH_FORMAT.md`
+- [x] Do you want the guidance output as the route format in `GRAPH_FORMAT.md`
   (branch ids, names, direction, points with mm), or something else for the map
   and the step text? (Esra, 2026-12-20)
+  - Kayra: The page only needs two things, `Guidance(route, step)` from `server/protocol.py`:
+    the route as a list of branch ids in travel order (e.g. `["b7","b3","b1","b2","b5","b9"]`;
+    the page looks up names from the graph) and one `Step(turn, angle, advance_mm, text)`,
+    e.g. `Step("right", 30, 5, "bend right 30°, then advance 5 mm")`. `turn` is
+    `left/right/up/down/back` or `None` for straight ahead. Your full route object with
+    directions and the polyline can stay inside guidance/. The server calls
+    `guide.plan(graph, branch, pose, visited, target) -> Guidance` (stand-in in `server/mock.py`,
+    `MockGuide`); pose has `position`, `direction`, `up` in graph coordinates. Change the
+    signature if you need to, just tell me.
