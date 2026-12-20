@@ -169,6 +169,7 @@ function redraw() {
   if (!m) { st.textContent = state.lost ? "Tracking lost. Press Find me." : "Waiting for frames…"; st.className = "lost"; }
   else if (m.pose_source === "simulator") { st.textContent = `In ${code(m.located)} (simulator pose)`; st.className = "sure"; }
   else if (m.stuck) { st.textContent = `Still uncertain, looks stopped helping: turn back ${m.undo_turn}`; st.className = "uncertain"; }
+  else if (m.looks_spent) { st.textContent = "Still uncertain: advance to get a new view"; st.className = "uncertain"; }
   else if (m.uncertain) { st.textContent = `Still uncertain${m.proposed_turn ? `, suggests looking ${m.proposed_turn}` : ""}`; st.className = "uncertain"; }
   else { st.textContent = `Located: ${code(m.located)}${m.pose_refined ? " · exact pose" : ""}`; st.className = "sure"; }
   $("reason").textContent = m?.reason ?? "";
@@ -177,7 +178,8 @@ function redraw() {
   const arrow = $("arrow"), g = $("guidance");
   const ap = state.nodule && m?.approach?.nodule === state.nodule ? m.approach : null;
   let dir = null, text = null, look = false;
-  if (m?.stuck && m.undo_turn) { dir = m.undo_turn; text = `Facing a wall: look ${dir} to turn back`; look = true; }
+  if (m?.stuck && m.undo_turn) { dir = m.undo_turn; text = `${m.stuck_reason === "wall" ? "Facing a wall" : "Looks not helping"}: look ${dir} to turn back`; look = true; }
+  else if (m?.looks_spent) { text = "Not sure here: steer toward an opening, then advance 5 mm"; look = true; }
   else if (m?.uncertain && m.proposed_turn) { dir = m.proposed_turn; text = `Look ${dir} to tell them apart`; look = true; }
   else if (ap?.reached) { text = "✓ Biopsy position reached"; }
   else if (m?.step) { dir = m.step.turn ?? "up"; text = m.step.text; }

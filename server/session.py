@@ -47,6 +47,9 @@ class Session:
         # Looks taken since the position was last confirmed, so we can say "turn back" and undo them
         # instead of suggesting looks forever (Egemen's report: it can end up facing a wall).
         self.looks: list[str] = []
+        self.unwinding = False     # stuck once: keep undoing looks until back at the start view
+        self.looks_spent = False   # looks did not help here: no more looks until the next advance/retreat
+        self.stuck_wall = False    # why we got stuck: low match (a wall) or just the look limit
 
     # ---- control messages ----
     def lost(self) -> dict:
@@ -54,6 +57,7 @@ class Session:
         self.coverage.reset_tracking()  # keeps visit history, forgets position
         self.refined = None
         self.looks = []
+        self.unwinding = self.looks_spent = False
         self.last_est = Estimate()
         self.trials.start("simulator" if self.fallback else "localizer")
         self.pending_event = "lost"
@@ -94,6 +98,7 @@ class Session:
         self.coverage = esra_cov.Coverage(self.graph.routing)
         self.target = None
         self.nodule = None
+        self.looks, self.unwinding, self.looks_spent = [], False, False
         self.last_est = Estimate()
 
     # ---- frames ----
@@ -125,6 +130,7 @@ class Session:
                     self.looks.append(a)
             else:
                 self.looks = []               # advance / retreat starts a fresh view
+                self.unwinding = self.looks_spent = False
         est = self.localizer.observe(obs)          # image + action only
         self.last_est = est
         true_branch = self._true_branch(true_pose)
@@ -143,8 +149,15 @@ class Session:
             self.refined = None
         else:
             self.looks = []
-        stuck = (source == "localizer" and uncertain and self.looks
-                 and (len(self.looks) >= MAX_LOOKS or (top is not None and top.score < WALL_SCORE)))
+            self.unwinding = self.looks_spent = False
+        mine = source == "localizer" and uncertain
+        wall = top is not None and top.score < WALL_SCORE
+        if mine and self.looks and not self.unwinding and (len(self.looks) >= MAX_LOOKS or wall):
+            self.unwinding, self.stuck_wall = True, wall   # Egemen's loop report: once stuck, undo all looks
+        if self.unwinding and not self.looks:
+            self.unwinding, self.looks_spent = False, True
+        stuck = mine and self.unwinding
+        spent = mine and self.looks_spent and not stuck
         undo_turn = LOOKS[self.looks[-1]].split("_")[1] if stuck else None
         refined = source == "localizer" and located is not None and self.refined is not None
         if refined:
@@ -163,11 +176,15 @@ class Session:
             "type": "estimate", "seq": obs.seq,
             "candidates": [asdict(c) for c in est.candidates],
             "uncertain": uncertain,
-            "proposed_turn": est.proposed_turn if source == "localizer" and not stuck else None,
-            "reason": (f"Facing a wall or out of useful looks after {len(self.looks)} look(s). "
-                       f"Turn back: look {undo_turn} to undo the last look.") if stuck
+            "proposed_turn": est.proposed_turn if source == "localizer" and not (stuck or spent) else None,
+            "reason": (f"{'Facing a wall' if self.stuck_wall else 'Looks are not helping'}: "
+                       f"look {undo_turn} to undo the last look ({len(self.looks)} to undo).") if stuck
+                      else ("Looks did not settle it here. Steer toward an opening and advance 5 mm; "
+                            "the new view usually does.") if spent
                       else (est.reason if source == "localizer" else None),
             "stuck": bool(stuck), "undo_turn": undo_turn,
+            "stuck_reason": ("wall" if self.stuck_wall else "looks") if stuck else None,
+            "looks_spent": bool(spent),
             "located": located, "pose_source": source, "coverage_event": ev["kind"],
             "rough_pose": est.pose if source == "localizer" and located else None,
             "pose_refined": refined,
