@@ -189,7 +189,7 @@ function redraw() {
   g.classList.toggle("reached", !!ap?.reached && !look);
   const cd = $("countdown");
   cd.hidden = !ap || look || state.lost;
-  if (ap) cd.textContent = ap.reached ? `Nodule centre ${ap.to_nodule_mm} mm from the tip · ${ap.angle_deg}° off axis`
+  if (ap) cd.textContent = ap.confirming ? `Close to the biopsy point · confirming position from the picture` : ap.reached ? `Nodule centre ${ap.to_nodule_mm} mm from the tip · ${ap.angle_deg}° off axis`
     : ap.final ? `Final approach · aim at the nodule (${ap.angle_deg}° off) · ${ap.to_exit_mm} mm to biopsy point`
     : `${ap.to_exit_mm} mm to biopsy point`;
   if (dir) arrow.style.transform = `translate(-50%,-50%) rotate(${ARROW_ROT[dir]}deg)`;

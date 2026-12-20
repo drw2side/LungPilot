@@ -68,9 +68,10 @@ def _angle_to(pose: dict, point) -> float:
 
 class Guide:
     def plan(self, graph: AirwayGraph, branch: str, pose: Optional[dict],
-             visited: set[str], target: Optional[str], nodule: Optional[dict] = None) -> Guidance:
+             visited: set[str], target: Optional[str], nodule: Optional[dict] = None,
+             exact: bool = True) -> Guidance:
         if nodule:
-            return self.plan_nodule(graph, branch, pose, nodule)
+            return self.plan_nodule(graph, branch, pose, nodule, exact)
         g = graph.routing
         if target and target == branch:
             return Guidance(route=[branch], step=Step(None, 0, 0, f"at target {graph.code(branch)}"))
@@ -88,8 +89,11 @@ class Guide:
         ahead = next((p for p in line if p.mm >= here.mm + LOOKAHEAD_MM), line[-1])
         return Guidance(route=ids, step=step_toward(pose, ahead.xyz))
 
-    def plan_nodule(self, graph: AirwayGraph, branch: str, pose: Optional[dict], nodule: dict) -> Guidance:
-        """Route to the nodule's exit point, then aim at the nodule through the wall."""
+    def plan_nodule(self, graph: AirwayGraph, branch: str, pose: Optional[dict], nodule: dict,
+                    exact: bool = True) -> Guidance:
+        """Route to the nodule's exit point, then aim at the nodule through the wall.
+        `exact`: the pose is confirmed by the picture (refined, or the simulator fallback). "Reached"
+        is only said then; a counted or rough pose can be 10+ mm off (Egemen's report)."""
         exit_b, exit_p, nod = nodule["exit"]["branch"], nodule["exit"]["position"], nodule["position"]
         route = graph.routing.route(branch, exit_b)
         ids = route.branch_ids
@@ -101,13 +105,16 @@ class Guide:
         goal = min((p for p in line if p.branch == exit_b), key=lambda p: math.dist(p.xyz, exit_p), default=line[-1])
         to_exit = math.dist(pos, exit_p) if branch == exit_b else max(0.0, goal.mm - here.mm)
         angle = _angle_to(pose, nod)
-        reached = branch == exit_b and to_exit <= ARRIVE_MM and angle <= ARRIVE_DEG
+        close = branch == exit_b and to_exit <= ARRIVE_MM and angle <= ARRIVE_DEG
+        reached = close and exact
         final = branch == exit_b and to_exit <= FINAL_APPROACH_MM
         approach = {"nodule": nodule["id"], "label": nodule["label"], "to_exit_mm": round(to_exit, 1),
                     "to_nodule_mm": round(math.dist(pos, nod), 1), "angle_deg": round(angle),
-                    "final": final, "reached": reached}
+                    "final": final, "reached": reached, "confirming": close and not exact}
         if reached:
             return Guidance(route=ids, step=Step(None, 0, 0, "Biopsy position reached"), approach=approach)
+        if close:  # looks reached, but only on a counted or rough pose: let the exact match confirm it
+            return Guidance(route=ids, step=Step(None, 0, 0, "hold still: confirming position"), approach=approach)
         if final and to_exit > ARRIVE_MM:
             return Guidance(route=ids, step=step_toward(pose, exit_p), approach=approach)
         if final:  # at the exit point: turn the tip toward the nodule behind the wall
