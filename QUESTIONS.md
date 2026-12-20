@@ -199,6 +199,14 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Kayra (app, server)
 
+- [ ] **Results slide: new numbers on chosen against random looks.** The final run (seed 1) stays the
+  headline: 103 of 110 correct for both. But only 18 of those starts needed a look. I ran your harness on
+  660 new starts (seed 3, after the final run, nothing tuned on it). 158 needed a look: random solved 87,
+  chosen 107. Confidently wrong, all near splits: 3 random, 7 chosen. This corrects what I wrote earlier,
+  that chosen looks do not beat random ones. Can the slide and the 4:00 line in `DEMO_SCRIPT.md` show both
+  results, with seed 3 marked as a later validation run? Text and tables are in
+  `docs/RESULTS_LOCALIZATION.md` on the branch `aysegul/lookalikes-and-results`. Your "turn back" fix in
+  `session.py` is fine where it is, please keep it. (Ayşegül, 2026-12-20)
 - [ ] **Which language do we present in, Turkish or English?** (For everyone: Kayra, Ayşegül, Esra.)
   Egemen's two parts are now also written in Turkish, in `docs/PITCH_EGEMEN.md` on `feat/simulator`.
   The rest of `docs/DEMO_SCRIPT.md` is in English. We should all use the same one. (Egemen, 2026-12-20)
