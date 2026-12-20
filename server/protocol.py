@@ -9,6 +9,7 @@ Page -> server
                                     # exact pose from sim/src/refine.js, computed in the page from the
                                     # frame of `seq` and rough_pose only; used for guidance until the next move
   {"type": "set_target", "branch": "RUL" | null}
+  {"type": "set_mode", "nodule": "rul_apical" | null}   # CT target mode / explore all (GET /nodules)
   {"type": "set_fallback", "on": true}   # use simulator pose instead of the localizer
   {"type": "record", "on": true}         # start / stop saving frames to recordings/
   {"type": "reset"}
@@ -23,6 +24,8 @@ Server -> page
    "rough_pose": {"position", "direction", "up"} | null,   # best album view, sent for refinement
    "pose_refined": false,                    # guidance used the refined pose
    "route": ["RMB", "RUL"], "target": "RUL" | null,
+   "mode": "explore" | "ct_target", "nodule": "rul_apical" | null,
+   "approach": {"nodule", "label", "to_exit_mm", "to_nodule_mm", "angle_deg", "final", "reached"} | null,
    "step": {"turn": "right" | "left" | "up" | "down" | "back" | null, "angle": 30, "advance_mm": 5, "text": "..."} | null,
    "guidance": "bend right 30°, then advance 5 mm" | null,
    "visited": ["Trachea", "RMB"], "recording": false}
@@ -71,3 +74,4 @@ class Step:
 class Guidance:
     route: list[str]
     step: Optional[Step]
+    approach: Optional[dict] = None   # CT target mode: distances, arrival, bearing to the nodule

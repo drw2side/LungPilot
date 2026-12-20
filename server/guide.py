@@ -1,7 +1,8 @@
 """Guidance (taken over from Esra, plan tasks 5 and 6): route plus one step command.
 
-- Target mode: route to the branch clicked on the map.
-- Coverage mode (no target): route to the nearest unvisited branch.
+- Explore all (no target): route to the nearest unvisited branch.
+- Branch target: route to the branch clicked on the map.
+- CT target: route to the airway point nearest a nodule, then aim at the nodule through the wall.
 Routes come from Esra's guidance/airway_graph.py. The step is computed from the route's
 centerline: find where the scope is on it, look LOOKAHEAD_MM further along, and turn the
 bearing of that point into "bend <dir> <angle>°, then advance 5 mm".
@@ -16,6 +17,9 @@ from .protocol import Guidance, Step
 
 LOOKAHEAD_MM = 10.0
 STEP_MM = 5
+ARRIVE_MM = 10.0        # within this of the exit point ...
+ARRIVE_DEG = 30.0       # ... and facing the nodule within this angle = biopsy position reached
+FINAL_APPROACH_MM = 15.0
 
 
 def _norm(v):
@@ -50,9 +54,17 @@ def step_toward(pose: dict, point) -> Step:
     return Step(turn, ang, STEP_MM, f"bend {turn} {ang}°, then advance {STEP_MM} mm")
 
 
+def _angle_to(pose: dict, point) -> float:
+    fwd = _norm(pose["direction"])
+    v = _norm([point[i] - pose["position"][i] for i in range(3)])
+    return math.degrees(math.acos(max(-1.0, min(1.0, sum(fwd[i] * v[i] for i in range(3))))))
+
+
 class Guide:
     def plan(self, graph: AirwayGraph, branch: str, pose: Optional[dict],
-             visited: set[str], target: Optional[str]) -> Guidance:
+             visited: set[str], target: Optional[str], nodule: Optional[dict] = None) -> Guidance:
+        if nodule:
+            return self.plan_nodule(graph, branch, pose, nodule)
         g = graph.routing
         if target and target == branch:
             return Guidance(route=[branch], step=Step(None, 0, 0, f"at target {graph.code(branch)}"))
@@ -69,3 +81,32 @@ class Guide:
                    default=line[0])
         ahead = next((p for p in line if p.mm >= here.mm + LOOKAHEAD_MM), line[-1])
         return Guidance(route=ids, step=step_toward(pose, ahead.xyz))
+
+    def plan_nodule(self, graph: AirwayGraph, branch: str, pose: Optional[dict], nodule: dict) -> Guidance:
+        """Route to the nodule's exit point, then aim at the nodule through the wall."""
+        exit_b, exit_p, nod = nodule["exit"]["branch"], nodule["exit"]["position"], nodule["position"]
+        route = graph.routing.route(branch, exit_b)
+        ids = route.branch_ids
+        if pose is None or not all(pose.get(k) for k in ("position", "direction", "up")):
+            return Guidance(route=ids, step=None)
+        line = route.polyline()
+        pos = pose["position"]
+        here = min((p for p in line if p.branch == branch), key=lambda p: math.dist(p.xyz, pos), default=line[0])
+        goal = min((p for p in line if p.branch == exit_b), key=lambda p: math.dist(p.xyz, exit_p), default=line[-1])
+        to_exit = math.dist(pos, exit_p) if branch == exit_b else max(0.0, goal.mm - here.mm)
+        angle = _angle_to(pose, nod)
+        reached = branch == exit_b and to_exit <= ARRIVE_MM and angle <= ARRIVE_DEG
+        final = branch == exit_b and to_exit <= FINAL_APPROACH_MM
+        approach = {"nodule": nodule["id"], "label": nodule["label"], "to_exit_mm": round(to_exit, 1),
+                    "to_nodule_mm": round(math.dist(pos, nod), 1), "angle_deg": round(angle),
+                    "final": final, "reached": reached}
+        if reached:
+            return Guidance(route=ids, step=Step(None, 0, 0, "Biopsy position reached"), approach=approach)
+        if final and to_exit > ARRIVE_MM:
+            return Guidance(route=ids, step=step_toward(pose, exit_p), approach=approach)
+        if final:  # at the exit point: turn the tip toward the nodule behind the wall
+            st = step_toward(pose, nod)
+            text = "turn around toward the nodule" if st.turn == "back" else f"aim {st.turn} {st.angle}° at the nodule"
+            return Guidance(route=ids, step=Step(st.turn, st.angle, 0, text), approach=approach)
+        ahead = next((p for p in line if here.mm + LOOKAHEAD_MM <= p.mm <= goal.mm), goal)
+        return Guidance(route=ids, step=step_toward(pose, ahead.xyz), approach=approach)

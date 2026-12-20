@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .graph import AirwayGraph
 from .mock import MockLocalizer
+from .nodules import build_nodules
 from .real_localizer import LunglocLocalizer, index_available
 from .session import Session
 
@@ -25,6 +26,7 @@ APP_DIR = ROOT / "app"
 
 app = FastAPI(title="LungPilot")
 graph = AirwayGraph()
+nodules = build_nodules(graph)
 
 
 def make_localizer():
@@ -48,6 +50,11 @@ def new_localizer():
 @app.get("/health")
 def health() -> dict:
     return {"ok": True, "localizer": LOCALIZER_NAME}
+
+
+@app.get("/nodules")
+def get_nodules() -> list:
+    return nodules
 
 
 @app.get("/graph")
@@ -91,6 +98,9 @@ async def ws(socket: WebSocket) -> None:
                 s.set_refined(int(msg.get("seq", -1)), msg.get("pose") or {})
             elif kind == "set_target":
                 s.set_target(msg.get("branch"))
+            elif kind == "set_mode":
+                nid = msg.get("nodule")
+                s.set_nodule(next((n for n in nodules if n["id"] == nid), None))
             elif kind == "set_fallback":
                 s.fallback = bool(msg.get("on"))
             elif kind == "record":

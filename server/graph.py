@@ -40,6 +40,8 @@ class AirwayGraph:
                      "radius": sum(b["radii"]) / len(b["radii"]),
                      "points": b["points"]} for b in src["branches"]]
         self.raw = {"units": src.get("units"), "branches": branches}  # served at /graph
+        for b in branches:  # segment openings, for the explore-all checklist
+            b["segments"] = [s["name"] for s in self.routing.branches[b["id"]].segments]
         self.branches = {b["id"]: b for b in branches}
 
     def code(self, bid: Optional[str]) -> str:

@@ -21,6 +21,7 @@
         <path d="M0,-38 L22,-8 L8,-8 L8,30 L-8,30 L-8,-8 L-22,-8 Z"/>
       </svg>
       <div id="guidance" class="guidance" hidden></div>
+      <div id="countdown" class="countdown" hidden></div>
       <div id="lostBanner" class="lost" hidden>Tracking lost</div>
     </div>
     <div class="controls">
@@ -36,10 +37,24 @@
     <h1>LungPilot</h1>
     <p id="conn" class="conn">Connecting…</p>
 
+    <h2>Mode</h2>
+    <div class="modes" role="radiogroup">
+      <label><input type="radio" name="mode" value="explore" checked> Explore all</label>
+      <label><input type="radio" name="mode" value="ct"> CT target</label>
+    </div>
+    <div id="ctBox" hidden>
+      <select id="nodule" aria-label="CT target"></select>
+      <p id="ctInfo" class="small"></p>
+    </div>
+    <div id="exploreBox">
+      <p id="exploreSummary" class="small"></p>
+      <ul id="checklist" class="checklist"></ul>
+    </div>
+
     <div id="map" class="map" aria-label="Airway map"></div>
     <p class="legend">
       <span class="k teal">✓ visited</span><span class="k amber">? uncertain</span><span class="k gray">· opening not entered</span>
-      <span class="k blue">→ route</span><span class="k violet">◎ target</span><span class="k">● you are here</span>
+      <span class="k blue">→ route</span><span class="k violet">◎ target</span><span class="k red">⬤ nodule</span><span class="k">● you are here</span>
     </p>
     <h2>Explored so far <span id="covSummary" class="small"></span></h2>
     <svg id="minimap" class="minimap" aria-label="Explored airway minimap"></svg>

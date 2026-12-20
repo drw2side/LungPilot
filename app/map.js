@@ -72,7 +72,17 @@ export function createMap(container, graph, onPick) {
 
   (function loop() { controls.update(); renderer.render(scene, camera); labels.render(scene, camera); requestAnimationFrame(loop); })();
 
+  const noduleMeshes = {};
   return {
+    setNodules(list) {
+      for (const n of list) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(n.size_mm / 2, 20, 20),
+                                 new THREE.MeshBasicMaterial({ color: 0xe5605a, transparent: true, opacity: 0.25 }));
+        m.position.set(...n.position);
+        group.add(m);
+        noduleMeshes[n.id] = m;
+      }
+    },
     // state: {cov: {id: {status, frontier, ...}}, candidates:Set, located, target, route:[], truth}
     update(state) {
       const onRoute = new Set(state.route || []);
@@ -90,6 +100,10 @@ export function createMap(container, graph, onPick) {
         tags[id].title = names[id];
         tags[id].style.color = CSS[kind];
         tags[id].style.fontWeight = id === state.located ? "700" : "400";
+      }
+      for (const [id, m] of Object.entries(noduleMeshes)) {
+        m.visible = !!state.nodule;
+        m.material.opacity = id === state.nodule ? 0.9 : 0.2;
       }
       marker.visible = !!state.truth;
       if (state.truth) marker.position.set(...state.truth.position);
