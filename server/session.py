@@ -11,6 +11,7 @@ from .graph import AirwayGraph
 from .guide import Guide
 from .protocol import Estimate, Observation
 from .recorder import Recorder
+from .tracker import MoveTracker
 from .trials import TrialLog
 
 CONFIRMED = {"confirmed", "jump_accepted"}
@@ -47,6 +48,8 @@ class Session:
         # Looks taken since the position was last confirmed, so we can say "turn back" and undo them
         # instead of suggesting looks forever (Egemen's report: it can end up facing a wall).
         self.looks: list[str] = []
+        # Step counter: after a confirmed position, follow the moves while the picture is ambiguous.
+        self.track = MoveTracker(graph)
         self.unwinding = False     # stuck once: keep undoing looks until back at the start view
         self.looks_spent = False   # looks did not help here: no more looks until the next advance/retreat
         self.stuck_wall = False    # why we got stuck: low match (a wall) or just the look limit
@@ -58,6 +61,7 @@ class Session:
         self.refined = None
         self.looks = []
         self.unwinding = self.looks_spent = False
+        self.track.reset()
         self.last_est = Estimate()
         self.trials.start("simulator" if self.fallback else "localizer")
         self.pending_event = "lost"
@@ -91,6 +95,7 @@ class Session:
     def set_refined(self, seq: int, pose: dict) -> None:
         if seq >= self.last_move_seq and all(pose.get(k) for k in ("position", "direction", "up")):
             self.refined = {k: pose[k] for k in ("position", "direction", "up")}
+            self.track.set(self.refined)  # exact pose from the picture: restart the step counter
 
     def reset(self) -> None:
         self.refined = None
@@ -99,6 +104,7 @@ class Session:
         self.target = None
         self.nodule = None
         self.looks, self.unwinding, self.looks_spent = [], False, False
+        self.track.reset()
         self.last_est = Estimate()
 
     # ---- frames ----
@@ -122,6 +128,7 @@ class Session:
 
         if obs.last_action:
             self.refined, self.last_move_seq = None, obs.seq
+            self.track.apply(obs.last_action)
             a = obs.last_action
             if a in LOOKS:
                 if self.looks and LOOKS[self.looks[-1]] == a:
@@ -140,10 +147,18 @@ class Session:
             # fallback switch: the simulator pose stands in for the localizer
             ev = self.coverage.update(esra_cov.Observation(true_branch, 1.0, False))
             pose, source, uncertain = true_pose, "simulator", False
+        elif est.uncertain and self.track.usable:
+            # picture ambiguous, but we know where we were: follow the moves (no true pose used)
+            tb = self.track.branch()
+            ev = self.coverage.update(esra_cov.Observation(tb, None, False))
+            pose, source, uncertain = dict(self.track.pose), "tracked", False
         else:
             ev = self.coverage.update(esra_cov.Observation(top.branch if top else None,
                                                           top.score if top else None, est.uncertain))
             pose, source, uncertain = est.pose, "localizer", est.uncertain
+            if ev["kind"] in CONFIRMED and (self.track.pose is None
+                                            or self.track.branch() != self.coverage.anchor):
+                self.track.set(est.pose)  # start (or correct) the step counter from the picture
         located = self.coverage.anchor if ev["kind"] in CONFIRMED else None
         if located is None:
             self.refined = None
@@ -159,7 +174,7 @@ class Session:
         stuck = mine and self.unwinding
         spent = mine and self.looks_spent and not stuck
         undo_turn = LOOKS[self.looks[-1]].split("_")[1] if stuck else None
-        refined = source == "localizer" and located is not None and self.refined is not None
+        refined = source in ("localizer", "tracked") and located is not None and self.refined is not None
         if refined:
             pose = self.refined  # only steers guidance; the branch still comes from the localizer
 
@@ -186,7 +201,8 @@ class Session:
             "stuck_reason": ("wall" if self.stuck_wall else "looks") if stuck else None,
             "looks_spent": bool(spent),
             "located": located, "pose_source": source, "coverage_event": ev["kind"],
-            "rough_pose": est.pose if source == "localizer" and located else None,
+            "rough_pose": (pose if source == "tracked" else est.pose) if source != "simulator" and located else None,
+            "tracked_moves": self.track.moves if source == "tracked" else None,
             "pose_refined": refined,
             "route": route, "target": self.target,
             "mode": "ct_target" if self.nodule else "explore",
