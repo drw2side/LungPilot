@@ -17,6 +17,7 @@ from .trials import TrialLog
 CONFIRMED = {"confirmed", "jump_accepted"}
 LOOKS = {"turn_left_15": "turn_right_15", "turn_right_15": "turn_left_15",
          "turn_up_15": "turn_down_15", "turn_down_15": "turn_up_15"}
+CONFIRM_FRAMES = 8     # frames of "confirming position" before we distrust the counted pose
 MAX_LOOKS = 3          # unanswered looks in a row before we stop suggesting more
 WALL_SCORE = 0.80      # best match under Ayşegül's min_score: probably facing a wall
 
@@ -50,6 +51,7 @@ class Session:
         self.looks: list[str] = []
         # Step counter: after a confirmed position, follow the moves while the picture is ambiguous.
         self.track = MoveTracker(graph)
+        self.confirming = 0  # frames spent waiting for the exact match to confirm "reached"
         self.unwinding = False     # stuck once: keep undoing looks until back at the start view
         self.looks_spent = False   # looks did not help here: no more looks until the next advance/retreat
         self.stuck_wall = False    # why we got stuck: low match (a wall) or just the look limit
@@ -184,8 +186,14 @@ class Session:
         route, step, approach = [], None, None
         if located:  # hold the route and guidance while unsure
             g = self.guide.plan(self.graph, located, pose, self.coverage.visited, self.target,
-                                self.nodule)
+                                self.nodule, exact=refined or source == "simulator")
             route, step, approach = g.route, g.step, g.approach
+            self.confirming = self.confirming + 1 if approach and approach.get("confirming") else 0
+            if self.confirming >= CONFIRM_FRAMES:
+                # the exact match keeps failing, so the counted pose is probably off: drop it and let
+                # the picture locate us afresh (the guidance then moves on from the new estimate)
+                self.track.reset()
+                self.refined, self.confirming = None, 0
 
         return {
             "type": "estimate", "seq": obs.seq,
