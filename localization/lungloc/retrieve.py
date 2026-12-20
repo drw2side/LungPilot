@@ -9,10 +9,18 @@ import numpy as np
 from .encoder import l2_normalize
 from .index import ReferenceIndex
 
-# Placeholders. Tune both on validation cases that are separate from the test
-# starts before reporting any results.
-DEFAULT_MIN_MARGIN = 0.05
-DEFAULT_MIN_SCORE = 0.30
+# Chosen on 330 validation starts (sim seed 2) against album_v0, then checked once
+# on the 110 test starts (seed 1). See README "Uncertainty cut-offs". They belong
+# to that album: tune again with `python -m lungloc.evaluate --sweep` after
+# building an index from a different album.
+#
+# min_margin: at 0.03, 168 of 330 validation answers are confident and 3 of those
+# are wrong. Lower lets wrong answers through quickly (0.02: 8 wrong, 0.01: 18).
+# Higher drops correct answers without removing those 3.
+DEFAULT_MIN_MARGIN = 0.03
+# min_score: a floor for pictures that are not an airway view at all. Validation
+# starts scored 0.87 or more; black, white, noise and flat-color pictures 0.30 or less.
+DEFAULT_MIN_SCORE = 0.80
 
 
 @dataclass(frozen=True)

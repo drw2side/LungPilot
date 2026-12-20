@@ -4,14 +4,14 @@ Works out which airway branch the camera is in, using only the camera picture.
 
 It compares the current frame with a stored set of reference frames ("the index") and returns the most similar branches with their scores. When the best branches score too close together, it says it is uncertain.
 
-**Status:** the code runs end to end on Egemen's simulator pictures. A first quick check on the rough album (`album_v0`, 445 pictures) against 110 unseen test starts picked the right branch from a single frame 103 times out of 110. That is one run with one seed, not a full evaluation. The uncertainty cut-offs are still untuned placeholders and flagged 95 of the 110 as uncertain.
+**Status:** the code runs end to end on Egemen's simulator pictures, using the first rough album (`album_v0`, 445 pictures). From a single frame it names the right branch for 283 of 330 validation starts and 103 of 110 test starts. The uncertainty cut-offs are tuned for that album (see below). These numbers are single-frame only and will change with the full album.
 
 ## Setup
 
 ```bash
 cd localization
 uv sync          # installs numpy, pillow, torch, pytest into .venv
-uv run pytest    # 11 tests, no model download needed
+uv run pytest    # 12 tests, no model download needed
 ```
 
 The first real run downloads DINOv2 ViT-S/14 (about 85 MB) through `torch.hub`.
@@ -38,6 +38,42 @@ uv run python -m lungloc.query data/index some_frame.jpg   # try one frame
 ```
 
 `data/` is ignored by git.
+
+## Uncertainty cut-offs
+
+Each answer has a top `score` and a `margin` (top score minus the runner-up). The answer is `uncertain` when the margin is under `min_margin` or the score is under `min_score`. Both defaults live in `lungloc/retrieve.py`.
+
+| Cut-off | Value | How it was chosen |
+| --- | --- | --- |
+| `min_margin` | 0.03 | From the validation table below |
+| `min_score` | 0.80 | A floor for pictures that are not an airway view. Validation starts scored 0.87 or more; black, white, noise and flat-color pictures scored 0.30 or less |
+
+Chosen on 330 validation starts (`render-album.mjs --eval 330 --seed 2`), index built from `album_v0`:
+
+| `min_margin` | Confident | Of those, right | Of those, wrong |
+| --- | --- | --- | --- |
+| 0.000 | 330 | 283 | 47 |
+| 0.010 | 278 | 260 | 18 |
+| 0.020 | 215 | 207 | 8 |
+| 0.025 | 188 | 183 | 5 |
+| **0.030** | **168** | **165** | **3** |
+| 0.040 | 98 | 95 | 3 |
+| 0.050 (old placeholder) | 39 | 37 | 2 |
+
+Below 0.03 wrong answers get through quickly. Above it, correct answers are lost and the same 3 wrong ones remain.
+
+Checked once on the 110 test starts (seed 1), which were not used to choose the values: 62 confident (60 right, 2 wrong) and 48 uncertain. With the old placeholders it was 15 confident and 95 uncertain.
+
+Limits:
+
+- About half of all frames are still uncertain from one picture. Of the 162 uncertain validation starts, the top branch was right for 118. Resolving these is the job of the camera turns.
+- Most single-frame mistakes are near a split: 81 of 113 right there, against 202 of 217 elsewhere.
+- The values belong to `album_v0`. Tune again after building an index from another album:
+
+```bash
+uv run python -m lungloc.evaluate data/index ../sim/data/val_v0 --sweep   # choose on validation starts
+uv run python -m lungloc.evaluate data/index ../sim/data/eval_v0          # then check on test starts
+```
 
 ## Use it from the server (Kayra)
 
@@ -81,8 +117,9 @@ All embeddings are unit length, so a dot product is the cosine similarity.
 
 ## Not done yet
 
-- The uncertainty thresholds (`min_margin=0.05`, `min_score=0.30` in `lungloc/retrieve.py`) are placeholders and far too cautious on real pictures: margins in the first check ran from 0.006 to 0.078. They need tuning on validation starts that are separate from the test starts.
-- No full evaluation yet: only one quick check on the rough album, and look-alike branch pairs are not listed.
-- Not yet wrapped in the server's `observe(obs) -> Estimate` and `reset()`.
-- The best-turn picker, tracking along the graph and the pose estimate are not built.
+- Candidates are not re-ranked after a camera turn. Each frame is judged on its own.
+- The server uses a stand-in turn picker and pose (`server/real_localizer.py`, by Kayra). A version inside `lungloc` is not built.
+- No comparison yet of single frame, random turns and chosen turns on the same starts.
+- Look-alike branch pairs are not listed.
+- Cut-offs and accuracy are for the rough album only, not the full one.
 - The optional learned next-view predictor (small MLP) is not built. Prediction is by lookup only.
