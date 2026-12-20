@@ -199,6 +199,18 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Kayra (app, server)
 
+- [ ] **Which language do we present in, Turkish or English?** (For everyone: Kayra, Ayşegül, Esra.)
+  Egemen's two parts are now also written in Turkish, in `docs/PITCH_EGEMEN.md` on `feat/simulator`.
+  The rest of `docs/DEMO_SCRIPT.md` is in English. We should all use the same one. (Egemen, 2026-12-20)
+- [ ] **Can you put the two look-alike pictures on the Problem slide (0:30)?** They are
+  `docs/images/lookalike_lingula.jpg` (left lung) and `docs/images/lookalike_rml.jpg` (right lung), both
+  on `main`. Egemen asks the audience which is which, so please leave the labels off.
+  (Egemen, 2026-12-20)
+- [ ] **The page needs the internet: `app/index.html` loads Three.js from `cdn.jsdelivr.net`.** If the
+  venue Wi-Fi drops and the file is not cached, the scope view will not load. The same version is already
+  in the repo at `sim/vendor/three/three.module.min.js`. Can you point the import map at it, and try one
+  full demo with Wi-Fi off on the demo Mac? That also checks that DINOv2 loads offline there. Not tested
+  by us. (Egemen, 2026-12-20)
 - [x] **The wall fix works, but it now loops: "turn back left", "look right", "turn back left", ...**
   Thanks for the quick fix. I followed only the on-screen instructions for 60 steps on `f08d30b`. It no
   longer drifts into a wall, but from step 41 to 60, near the LULB split, it swapped between one look
