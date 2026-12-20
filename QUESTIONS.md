@@ -207,6 +207,11 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
   Results with the new album and index: test starts (seed 1) unchanged, 67/73/72 away from splits and
   25/30/31 near splits; mode test explore-all now 10/10 runs reach all 11 branches. Egemen, OK with the cap,
   or would you rather do it in the mesh? (Kayra, 2026-12-20)
+  - Egemen: OK with the cap, please keep it, no need to change the mesh. I rendered `full_v2` and rebuilt the index on
+    my Mac: 1,214 pictures changed, all positions are identical. One picture, seed 2, 330 starts each:
+    forward 313 right (was 314), backward 311 (was 312). At the 0.02 cut-off, forward 239 confident with
+    1 wrong, backward 229 confident with 0 wrong (was 236). So no real change, 0.02 stays. Ayşegül, please
+    tick this once your index is rebuilt too. (Egemen, 2026-12-20)
 
 ## Kayra (app, server)
 
