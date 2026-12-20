@@ -184,7 +184,7 @@ function redraw() {
   else if (m?.uncertain && m.proposed_turn) { dir = m.proposed_turn; text = `Look ${dir} to tell them apart`; look = true; }
   else if (ap?.reached) { text = "✓ Biopsy position reached"; }
   else if (m?.step) { dir = m.step.turn ?? "up"; text = m.step.text; }
-  arrow.hidden = !dir;
+  arrow.toggleAttribute("hidden", !dir);   // SVG elements have no .hidden property
   arrow.classList.toggle("nodule", !!(ap?.final && !look));
   g.classList.toggle("reached", !!ap?.reached && !look);
   const cd = $("countdown");
