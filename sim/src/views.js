@@ -1,6 +1,8 @@
 // Camera math shared by the live simulator and the album renderer.
 import * as THREE from "three";
 
+const axis = (x, y, z, q) => new THREE.Vector3(x, y, z).applyQuaternion(q).toArray().map((v) => +v.toFixed(5));
+
 export const TURN_DEG = 15;
 export const STEP_MM = 5;
 export const FOV_DEG = 90;
@@ -45,7 +47,7 @@ export function albumViews(graph, { spacing = 4, maxTurn = 15, cross = true, bac
             if (has(y, p)) turns[name] = id(y, p);
           views.push({
             id: id(yaw, pitch), branch: b.code, branch_id: b.id, s_mm: pt.s, near_junction: nearJunction(graph, b, pt.s), facing, yaw_deg: yaw, pitch_deg: pitch,
-            position: pt.p, direction: new THREE.Vector3(0, 0, -1).applyQuaternion(q).toArray().map((x) => +x.toFixed(5)),
+            position: pt.p, direction: axis(0, 0, -1, q), up: axis(0, 1, 0, q),
             quaternion: q.toArray().map((x) => +x.toFixed(6)), turns,
           });
         }
@@ -56,7 +58,7 @@ export function albumViews(graph, { spacing = 4, maxTurn = 15, cross = true, bac
 }
 
 /** Unseen test starts: random depth, off center, random look direction. Same seed gives the same list. */
-export function evalStarts(graph, count, seed = 1) {
+export function evalStarts(graph, count, seed = 1, backward = false) {
   let a = seed >>> 0;
   const rnd = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   return Array.from({ length: count }, (_, n) => {
@@ -66,11 +68,11 @@ export function evalStarts(graph, count, seed = 1) {
     const yaw = rnd() * 50 - 25, pitch = rnd() * 50 - 25, ang = rnd() * 2 * Math.PI, off = Math.sqrt(rnd()) * 0.4 * pt.r;
     const d = new THREE.Vector3(...pt.dir), up = new THREE.Vector3(...pt.up), right = new THREE.Vector3().crossVectors(d, up);
     const p = new THREE.Vector3(...pt.p).addScaledVector(right, Math.cos(ang) * off).addScaledVector(up, Math.sin(ang) * off);
-    const q = orientation(pt, yaw, pitch);
+    const q = orientation(pt, yaw, pitch, backward);
     return {
       id: `start_${String(n).padStart(3, "0")}`, branch: b.code, branch_id: b.id, s_mm: pt.s, near_junction: nearJunction(graph, b, pt.s),
-      offset_mm: +off.toFixed(2), yaw_deg: +yaw.toFixed(1), pitch_deg: +pitch.toFixed(1),
-      position: p.toArray().map((x) => +x.toFixed(4)), direction: new THREE.Vector3(0, 0, -1).applyQuaternion(q).toArray().map((x) => +x.toFixed(5)),
+      facing: backward ? "backward" : "forward", offset_mm: +off.toFixed(2), yaw_deg: +yaw.toFixed(1), pitch_deg: +pitch.toFixed(1),
+      position: p.toArray().map((x) => +x.toFixed(4)), direction: axis(0, 0, -1, q), up: axis(0, 1, 0, q),
       quaternion: q.toArray().map((x) => +x.toFixed(6)),
     };
   });

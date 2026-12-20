@@ -16,15 +16,24 @@ W / S move 5 mm, arrow keys turn 15°, R returns to the trachea, T shows the tru
 ## Pictures (Ayşegül)
 
 ```bash
-npm run album                                                     # first batch, data/album_v0
-node scripts/render-album.mjs --eval 110 --name eval_v0           # unseen test starts
-node scripts/render-album.mjs --name full --spacing 2 --max-turn 30 --grid --backward
+node scripts/render-album.mjs --name full_v1 --spacing 2 --max-turn 30 --grid --backward   # full album, use this one
+node scripts/render-album.mjs --eval 110 --name eval_v0                     # test starts, seed 1, keep for the final run
+node scripts/render-album.mjs --eval 330 --seed 2 --name val_v0             # validation starts, for tuning
+node scripts/render-album.mjs --eval 330 --seed 2 --backward --name val_back_v0
+npm run album                                                               # old first batch, album_v0
 ```
 
-`data/` is ignored by git, so run the commands yourself or ask for a zip.
+The full album has 9,150 pictures: every 2 mm, looks of 0, 15 and 30 degrees in every direction, facing forward and backward. It takes under a minute on an M2. Top branch right from a single picture, same DINOv2 matcher:
+
+| Validation starts (seed 2) | `album_v0` | `full_v1` |
+| --- | --- | --- |
+| Facing forward | 283 / 330 | 314 / 330 |
+| Facing backward | 60 / 330 | 312 / 330 |
+
+`data/` is ignored by git, so run the commands yourself or ask for a zip. The same command gives everyone the same views.
 
 - `images/*.jpg`: 448 x 448, 90° field of view, no labels.
-- `views.jsonl`: one line per picture with `branch`, `s_mm`, `position`, `direction`, and `turns`, the id of the view you get after a 15° look left, right, up or down.
+- `views.jsonl`: one line per picture with `branch`, `s_mm`, `position`, `direction`, `up` (which way is up on screen), and `turns`, the id of the view you get after a 15° look left, right, up or down.
 - `truth.jsonl` (test set only): the answers. Do not add these pictures to the album.
 - `near_junction`: the spot is at a split, where two branch names are almost the same place. Report these separately.
 

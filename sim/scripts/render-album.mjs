@@ -23,25 +23,37 @@ const dir = path.join(fileURLToPath(new URL("../data/", import.meta.url)), o.nam
 if (fs.existsSync(dir)) throw new Error(`${dir} already exists. Pick another --name, or delete it first.`);
 
 const server = await serve(), t0 = Date.now();
-const browser = await puppeteer.launch({ channel: "chrome", headless: true });
+let browser, page;
 try {
-  const page = await browser.newPage();
-  page.on("pageerror", (e) => console.error("page error:", e.message));
-  await page.goto(`http://localhost:${server.address().port}/`);
-  await page.waitForFunction("window.sim", { timeout: 30000 });
+  // Chrome can die partway through thousands of pictures on a small machine, so restart it regularly.
+  const openPage = async () => {
+    await browser?.close().catch(() => {});
+    browser = await puppeteer.launch({ channel: "chrome", headless: true });
+    page = await browser.newPage();
+    page.on("pageerror", (e) => console.error("page error:", e.message));
+    await page.goto(`http://localhost:${server.address().port}/`);
+    await page.waitForFunction("window.sim", { timeout: 30000 });
+  };
+  await openPage();
   const views = await page.evaluate(async (a) => {
     const m = await import("./src/views.js");
-    return a.eval ? m.evalStarts(sim.graph, a.eval, a.seed) : m.albumViews(sim.graph, a);
+    return a.eval ? m.evalStarts(sim.graph, a.eval, a.seed, a.backward) : m.albumViews(sim.graph, a);
   }, { spacing, maxTurn, cross: !o.grid, backward: o.backward, eval: Number(o.eval ?? 0), seed: Number(o.seed) });
 
   fs.mkdirSync(path.join(dir, "images"), { recursive: true });
   for (let i = 0; i < views.length; i += 25) {
     const batch = views.slice(i, i + 25);
-    const shots = await page.evaluate((b) => b.map((v) => { sim.setPose(v); return sim.capture(); }), batch);
+    if (i > 0 && i % 1500 === 0) await openPage();
+    const shoot = () => page.evaluate((b) => b.map((v) => { sim.setPose(v); return sim.capture(); }), batch);
+    let shots;
+    for (let attempt = 1; !shots; attempt++) {
+      try { shots = await shoot(); }
+      catch (e) { if (attempt === 4) throw e; console.error(`\nChrome stopped at picture ${i}, restarting it`); await openPage(); }
+    }
     shots.forEach((s, k) => fs.writeFileSync(path.join(dir, "images", `${batch[k].id}.jpg`), Buffer.from(s.split(",")[1], "base64")));
     process.stdout.write(`\r${Math.min(i + 25, views.length)} / ${views.length}`);
   }
   // Test starts keep their answers in a file of their own, away from the pictures.
   fs.writeFileSync(path.join(dir, o.eval ? "truth.jsonl" : "views.jsonl"), views.map((v) => JSON.stringify({ image: `images/${v.id}.jpg`, ...v })).join("\n") + "\n");
   console.log(`\nSaved ${views.length} pictures to ${dir} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-} finally { await browser.close(); server.close(); }
+} finally { await browser?.close().catch(() => {}); server.close(); }
