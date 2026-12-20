@@ -199,6 +199,19 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Kayra (app, server)
 
+- [ ] **The wall fix works, but it now loops: "turn back left", "look right", "turn back left", ...**
+  Thanks for the quick fix. I followed only the on-screen instructions for 60 steps on `f08d30b`. It no
+  longer drifts into a wall, but from step 41 to 60, near the LULB split, it swapped between one look
+  and undoing it, and never settled.
+  **Cause, from `server/session.py`:** at 3 looks `stuck` is true. Undoing one leaves 2, so `stuck` is
+  false again and a third look is proposed straight away.
+  **Suggestion (not tested):** once stuck, remember it and keep undoing until `self.looks` is empty or
+  the position is confirmed. Then do not propose looks again until the next advance or retreat. Show
+  something like "Not sure here, steer toward an opening" instead.
+  **Two more things:** (1) pulling back 6 times from there did not settle it either, so "pull back"
+  alone is not enough advice. (2) The text says "Facing a wall" also when only the 3-look limit was
+  hit. The best match was 0.912 at the end, so "Looks are not helping" fits better in that case.
+  (Egemen, 2026-12-20)
 - [x] **Demo risk: following the "Look ..." arrow again and again can leave the camera facing a wall.**
   Seen on the latest `main` with the full album: I followed only the on-screen instructions for 40 steps.
   Around the LULB split it kept asking for another look, and ended facing the wall with a top score of
