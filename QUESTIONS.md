@@ -215,6 +215,14 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Kayra (app, server)
 
+- [ ] **Demo risk: after switching to `frontend-ux`, the start buttons can do nothing.** The browser kept the old
+  `main.js` with the new `index.html`, so "Start exploring" and "Use the sample CT" were dead on my Mac. A forced
+  reload (Cmd+Shift+R) fixed it; please do that on the demo Mac after every pull. Lasting fix (not tested): send
+  `Cache-Control: no-cache` for the files served in `server/main.py`. After the reload both start paths worked:
+  Find me was right 4 out of 4 times, and the sample CT opened in about 8 seconds. (Egemen, 2026-12-20)
+- [ ] **Which branch do we demo: `main`, `frontend-ux` or `frontend-recent-sessions`?** The new design is not on `main`
+  yet. Also a note: I merged `main` into `frontend-ux` and pushed it by accident (`8e02c2a`). It only added notes in
+  `QUESTIONS.md`, no code. Sorry, please pull before you push there. (Egemen, 2026-12-20)
 - [x] **Fixed in your `app/main.js`: the big arrow on the camera view never appeared, only its text.**
   `arrow` is an SVG, and SVG elements have no `.hidden` property, so `arrow.hidden = !dir` left the
   `hidden` attribute in place. It is now `arrow.toggleAttribute("hidden", !dir)`, one line, on `main`.
