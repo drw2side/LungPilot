@@ -112,8 +112,8 @@ $("lose").onclick = () => {
 async function findMe(maxMoves) {
   state.finding = true; redraw();
   let msg = await sendFrame(null);
-  for (let i = 0; i < maxMoves && msg?.uncertain && msg.proposed_turn; i++) {
-    const a = `turn_${msg.proposed_turn}_15`;
+  for (let i = 0; i < maxMoves && msg?.uncertain && (msg.proposed_turn || msg.undo_turn); i++) {
+    const a = `turn_${msg.proposed_turn ?? msg.undo_turn}_15`;   // turn back when looks stopped helping
     scope.applyAction(a);
     $("action").textContent = `${a} (Find me)`;
     await new Promise(r => setTimeout(r, 600)); // let the viewer see the move
@@ -151,6 +151,7 @@ function redraw() {
   const st = $("status");
   if (!m) { st.textContent = state.lost ? "Tracking lost. Press Find me." : "Waiting for frames…"; st.className = "lost"; }
   else if (m.pose_source === "simulator") { st.textContent = `In ${code(m.located)} (simulator pose)`; st.className = "sure"; }
+  else if (m.stuck) { st.textContent = `Still uncertain, looks stopped helping: turn back ${m.undo_turn}`; st.className = "uncertain"; }
   else if (m.uncertain) { st.textContent = `Still uncertain${m.proposed_turn ? `, suggests looking ${m.proposed_turn}` : ""}`; st.className = "uncertain"; }
   else { st.textContent = `Located: ${code(m.located)}${m.pose_refined ? " · exact pose" : ""}`; st.className = "sure"; }
   $("reason").textContent = m?.reason ?? "";
@@ -158,7 +159,8 @@ function redraw() {
   // overlay: amber "look" arrow while uncertain, teal step arrow when guiding
   const arrow = $("arrow"), g = $("guidance");
   let dir = null, text = null, look = false;
-  if (m?.uncertain && m.proposed_turn) { dir = m.proposed_turn; text = `Look ${dir} to tell them apart`; look = true; }
+  if (m?.stuck && m.undo_turn) { dir = m.undo_turn; text = `Facing a wall: look ${dir} to turn back`; look = true; }
+  else if (m?.uncertain && m.proposed_turn) { dir = m.proposed_turn; text = `Look ${dir} to tell them apart`; look = true; }
   else if (m?.step) { dir = m.step.turn ?? "up"; text = m.step.text; }
   arrow.hidden = !dir;
   if (dir) arrow.style.transform = `translate(-50%,-50%) rotate(${ARROW_ROT[dir]}deg)`;

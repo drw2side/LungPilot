@@ -17,6 +17,7 @@ Server -> page
   {"type": "estimate", "seq": 12,
    "candidates": [{"branch": "RB1", "score": 0.82}, ...],   # ranked similarity scores
    "uncertain": true, "proposed_turn": "right" | null, "reason": "..." | null,
+   "stuck": false, "undo_turn": "left" | null,   # after 3 unanswered looks or a score < 0.80: turn back
    "located": "RMB" | null,                 # branch the system believes it is in (null when unsure)
    "pose_source": "localizer" | "simulator",
    "rough_pose": {"position", "direction", "up"} | null,   # best album view, sent for refinement

@@ -199,7 +199,7 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Kayra (app, server)
 
-- [ ] **Demo risk: following the "Look ..." arrow again and again can leave the camera facing a wall.**
+- [x] **Demo risk: following the "Look ..." arrow again and again can leave the camera facing a wall.**
   Seen on the latest `main` with the full album: I followed only the on-screen instructions for 40 steps.
   Around the LULB split it kept asking for another look, and ended facing the wall with a top score of
   0.759, still asking to look down. **Find me** stops after 3 looks, so this is about normal driving.
@@ -207,6 +207,12 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
   stop proposing looks and say "Facing a wall, turn back", ideally by undoing the last looks. Would you
   add this, or do you and Ayşegül prefer another way? Exact pose works well on my Mac.
   (Egemen, 2026-12-20)
+  - Kayra: Added your way, in `server/session.py`. The server keeps the looks taken since the position
+    was last confirmed (a look that reverses the previous one removes it; advance/retreat clears them).
+    When still uncertain and either 3 looks are stacked up or the top score is under 0.80, it stops
+    proposing looks (`stuck: true`) and sends `undo_turn`, the reverse of the last look. The page
+    shows an amber "Facing a wall: look … to turn back" arrow, and **Find me** follows the undo turns
+    too. Ayşegül: if you'd rather the Tracker itself refuse such looks, say so and I'll drop this.
 - [x] **Bug: guidance often points the wrong way with the real localizer.** `est.pose` in
   `server/real_localizer.py` has no `up`, so `step_toward()` assumes the head is up, but our camera
   has the patient's front up. On 330 validation starts and every target, 645 of the 712 steps that
