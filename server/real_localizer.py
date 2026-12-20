@@ -1,8 +1,8 @@
 """Adapter: Ayşegül's lungloc (DINOv2 retrieval + tracking) behind the server's observe()/reset() interface.
 
 Build the index first, from the full album (see localization/README.md):
-    cd sim && node scripts/render-album.mjs --name full_v1 --spacing 2 --max-turn 30 --grid --backward
-    cd localization && ../.venv/bin/python -m lungloc.build_index ../sim/data/full_v1 data/index
+    cd sim && node scripts/render-album.mjs --name full_v2 --spacing 2 --max-turn 30 --grid --backward
+    cd localization && ../.venv/bin/python -m lungloc.build_index ../sim/data/full_v2 data/index
 
 The model and index are loaded once (LunglocLocalizer). Each page or eval run gets its own
 memory from .session(): lungloc's Tracker combines the views seen since reset() and picks

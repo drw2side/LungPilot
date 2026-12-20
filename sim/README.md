@@ -16,7 +16,7 @@ W / S move 5 mm, arrow keys turn 15°, R returns to the trachea, T shows the tru
 ## Pictures (Ayşegül)
 
 ```bash
-node scripts/render-album.mjs --name full_v1 --spacing 2 --max-turn 30 --grid --backward   # full album, use this one
+node scripts/render-album.mjs --name full_v2 --spacing 2 --max-turn 30 --grid --backward   # full album, use this one (v2: trachea top closed)
 node scripts/render-album.mjs --eval 110 --name eval_v0                     # test starts, seed 1, keep for the final run
 node scripts/render-album.mjs --eval 330 --seed 2 --name val_v0             # validation starts, for tuning
 node scripts/render-album.mjs --eval 330 --seed 2 --backward --name val_back_v0
