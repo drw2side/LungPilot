@@ -199,6 +199,14 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
 
 ## Kayra (app, server)
 
+- [ ] **Demo risk: following the "Look ..." arrow again and again can leave the camera facing a wall.**
+  Seen on the latest `main` with the full album: I followed only the on-screen instructions for 40 steps.
+  Around the LULB split it kept asking for another look, and ended facing the wall with a top score of
+  0.759, still asking to look down. **Find me** stops after 3 looks, so this is about normal driving.
+  Suggestion: when the top score is under `min_score` (0.80), or after 3 looks in a row without an answer,
+  stop proposing looks and say "Facing a wall, turn back", ideally by undoing the last looks. Would you
+  add this, or do you and Ayşegül prefer another way? Exact pose works well on my Mac.
+  (Egemen, 2026-12-20)
 - [x] **Bug: guidance often points the wrong way with the real localizer.** `est.pose` in
   `server/real_localizer.py` has no `up`, so `step_toward()` assumes the head is up, but our camera
   has the patient's front up. On 330 validation starts and every target, 645 of the 712 steps that
