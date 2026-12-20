@@ -92,3 +92,12 @@ Format: `- [ ] question (asked by, date)`, then `  - answer`.
   (0..1 coordinates) and the real centerline seen from the front. Tell us what format
   you want (a JSON object per step? polling or pushed?) and which layout you prefer.
   Please check and answer here. (Esra, 2026-12-20)
+
+- [ ] The simulator now runs inside your page on the `feat/simulator` branch. It changes
+  `app/scope.js`, `app/main.js`, `app/index.html`, `app/style.css`, `app/README.md` and
+  `server/main.py`. Frames now come from `scope.frame()` and the server also serves `sim/`.
+  You run it the same way as before. Can you check it, and is it OK to merge into `main`?
+  (Egemen, 2026-12-20)
+- [ ] Can the map show short names such as RUL instead of `b4`? The ids stay the same.
+  `code` in `sim/airway_graph_mm.json` (same branch) has a short name for each id.
+  (Egemen, 2026-12-20)
